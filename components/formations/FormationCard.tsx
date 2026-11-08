@@ -29,8 +29,8 @@ type Formation = {
    variante ni par coach — l'accent vient de l'onglet, en touche discrète. */
 const CREAM  = 'var(--text)'
 const AMBER  = 'var(--accent-text)'
-const CONTOUR     = 'var(--forest)'
-const CONTOUR_HOV = 'var(--ink)'
+const CONTOUR     = 'var(--line)'
+const CONTOUR_HOV = 'var(--line-strong)'
 
 /* Une formation est un paquet de leçons : deux plaques dépassent sous la carte et s'écartent au survol. */
 const stackShadow = (hovered: boolean) => hovered
@@ -147,7 +147,7 @@ export default function FormationCard({
       {isVideo && (
         <div style={{
           position: 'absolute', inset: 0,
-          background: hovered ? 'rgba(21,38,28,0.32)' : 'transparent',
+          background: hovered ? 'rgba(14,15,12,0.36)' : 'transparent',
           display: 'flex', alignItems: 'center', justifyContent: 'center',
           transition: 'background 0.2s',
         }}>

@@ -325,7 +325,7 @@ textarea.ui-input { min-height: 96px; padding: var(--space-2) var(--space-3); re
 /* Barre publique : une pilule claire qui flotte, le contenu défile dessous */
 .ui-nav.is-float { height: auto; padding: var(--space-3) var(--space-4) 0; }
 .ui-nav.is-float::before { content: none; }
-.ui-nav.is-float .ui-nav-bar { max-width: 1120px; height: 56px; margin-inline: auto; padding: 0 var(--space-2) 0 var(--space-4); background: var(--material); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 28px -18px rgb(21 38 28 / .4); }
+.ui-nav.is-float .ui-nav-bar { max-width: 1120px; height: 56px; margin-inline: auto; padding: 0 var(--space-2) 0 var(--space-4); background: var(--material); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 28px -18px rgb(0 0 0 / .7); }
 @media (min-width: 860px) { .ui-nav.is-float .ui-nav-links { margin-inline: auto; } .ui-nav.is-float .ui-nav-right { margin-left: 0; } }
 .ui-nav-bar { position: relative; display: flex; align-items: center; gap: var(--space-6); height: 100%; }
 .ui-nav-links { display: flex; gap: var(--space-6); margin-left: var(--space-4); }
@@ -418,5 +418,5 @@ textarea.ui-input { min-height: 96px; padding: var(--space-2) var(--space-3); re
 /* Préférences du système (apple-design §14) : transparence réduite = matériau plein ; contraste renforcé = filets et textes plus francs */
 @media (prefers-reduced-transparency: reduce) { :root { --material: var(--material-solid); } }
 @media (prefers-contrast: more) {
-  :root { --border: rgb(21 38 28 / .4); --border-strong: rgb(21 38 28 / .7); --text-3: var(--text-2); --material: var(--material-solid); }
+  :root { --border: rgb(244 246 238 / .4); --border-strong: rgb(244 246 238 / .7); --text-3: var(--text-2); --material: var(--material-solid); }
 }

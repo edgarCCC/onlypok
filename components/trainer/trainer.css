@@ -206,7 +206,7 @@ button.eq-slot:active { transform: scale(.96); transition-duration: var(--dur-pr
 .eq-deck { gap: var(--space-3); }
 .eq-picker { display: grid; gap: var(--space-2); }
 .eq-suit { display: grid; grid-template-columns: 20px repeat(13, minmax(0, 1fr)); align-items: center; gap: 2px; color: var(--text); }
-.eq-suit.is-red { color: var(--card-red); }
+.eq-suit.is-red { color: var(--suit-red); }
 .eq-suit-sym { font-size: 1rem; text-align: center; }
 .eq-pick { display: flex; align-items: center; justify-content: center; min-width: 0; aspect-ratio: 1 / 1.3; padding: 0; background: var(--bg); border: 0; border-radius: 4px; color: inherit; font: 600 clamp(.6875rem, .4rem + .5vw, .875rem)/1 var(--font-text); cursor: pointer; transition: transform 140ms var(--ease-out), background-color var(--dur-hover) ease; }
 .eq-pick:active:not(:disabled) { transform: scale(.92); transition-duration: var(--dur-press); }

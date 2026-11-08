@@ -1,105 +1,108 @@
-/* OnlyPok — tokens de design v6. Décision d'Edgar du 05/11 : la landing en Fernwood (.theme-sand), la marketplace et le reste du site en Rootline, avec le violet sur les boutons importants de la marketplace. Rootline : une base crème, deux verts sombres, deux bruns.
-   Cinq couleurs : #EEEDE1 crème (la base) · #15261C encre · #1F3D2B forêt · #886429 caramel · #A88D70 taupe.
-   Un seul thème. Les surfaces sont plus claires que la base. Les panneaux (.on-forest, .on-ink, .on-caramel, .on-taupe)
-   redéfinissent les mêmes tokens à l'intérieur : un composant s'y pose sans rien changer.
-   L'accent passe par --accent, --accent-text et --accent-soft : changer de couleur d'accent ne touche que ces lignes.
-   Argile : une erreur, une perte et les cartes rouges. */
+/* OnlyPok : tokens de design v7, palette Citron. Décision d'Edgar du 08/11/2026 : la v6 (sable, crème, forêt, caramel) faisait vieillot.
+   Un noir neutre à peine olive, des gris neutres et une seule couleur vive : le citron #C8F031, toujours avec un texte noir dessus.
+   Tout le site partage la même base sombre. Le bouton plein est clair sur la marketplace et le reste du site ;
+   il passe au citron sur la landing et le trainer (.theme-sand, .tr). Sur la marketplace, le citron reste à la recherche et à l'achat.
+   Les panneaux (.on-forest, .on-ink, .on-caramel, .on-taupe) redéfinissent les mêmes tokens à l'intérieur : un composant s'y pose sans rien changer.
+   Leurs noms et ceux des anciennes couleurs (forest, caramel, taupe, violet) viennent de la v6 : ils désignent un rôle, plus une teinte. */
 
 :root {
-  /* Les cinq couleurs de la référence */
-  --ink: #15261C;
-  --forest: #1F3D2B;
-  --cream: #EEEDE1;
-  --caramel: #886429;
-  --taupe: #A88D70;
-  /* Nuances de vert dérivées, pour les échelles du trainer */
-  --moss: #3E5A3F;
-  --sage: #6B7F67;
+  /* Encre : le noir posé sur une surface claire (face de carte, citron, bouton de lecture) */
+  --ink: #11140A;
+  /* Contours : au repos sur les cartes, onglets et recherche, puis au survol. --forest est l'ancien nom du contour */
+  --line: #363A2F;
+  --line-strong: #6E7364;
+  --forest: var(--line);
+  /* Anciens noms, gardés pour les utilitaires Tailwind et les pages pas encore refaites */
+  --cream: #F4F6EE;
+  --caramel: #C8F031;
+  --taupe: #E2F79A;
+  --moss: #58691B;
+  --sage: #A5A99A;
 
-  /* La base, une surface plus claire, deux surfaces plus soutenues */
-  --bg: #EEEDE1;
-  --surface: #F8F8F1;
-  --surface-2: #E3E2D5;
-  --surface-3: #D8D6C7;
+  /* La base, puis trois surfaces de plus en plus claires */
+  --bg: #0E0F0C;
+  --surface: #171914;
+  --surface-2: #20231C;
+  --surface-3: #2B2F26;
 
-  /* Filets : l'encre à 12 %, 24 %, 45 % pour les champs */
-  --border: rgb(21 38 28 / .12);
-  --border-strong: rgb(21 38 28 / .24);
-  --border-input: rgb(21 38 28 / .45);
+  /* Filets : le texte à 11 %, 22 %, 40 % pour les champs */
+  --border: rgb(244 246 238 / .11);
+  --border-strong: rgb(244 246 238 / .22);
+  --border-input: rgb(244 246 238 / .4);
 
-  /* Texte sur la base : encre 13,4:1 · forêt 10:1 · gris vert 6:1. --text-soft : uniquement les grands titres (3,1:1) */
-  --text: #15261C;
-  --text-2: #1F3D2B;
-  --text-3: #555A4E;
-  --text-soft: #84867A;
-  --text-disabled: rgb(21 38 28 / .45);
+  /* Texte sur la base : 17,6:1 · 13,8:1 · 8:1. --text-soft : uniquement les grands titres et les libellés secondaires (4,4:1) */
+  --text: #F4F6EE;
+  --text-2: #D9DCD0;
+  --text-3: #A5A99A;
+  --text-soft: #777B6D;
+  --text-disabled: rgb(244 246 238 / .42);
 
-  /* Action : l'encre à plat, texte crème, un seul bouton plein par écran */
-  --brand: #15261C;
-  --brand-hover: #1F3D2B;
-  --on-brand: #EEEDE1;
-  --brand-soft: rgb(21 38 28 / .08);
-  --brand-text: #1F3D2B;
-  --focus: #15261C;
+  /* Action : un bouton plein clair, texte noir. Un seul bouton plein par écran */
+  --brand: #F4F6EE;
+  --brand-hover: #FFFFFF;
+  --on-brand: #0E0F0C;
+  --brand-soft: rgb(244 246 238 / .1);
+  --brand-text: #D9DCD0;
+  --focus: #F4F6EE;
 
-  /* Accent : prix, notes, mots mis en avant. Caramel avec texte blanc 5,4:1 ; en petit texte, une nuance plus sombre 5,4:1 sur la base */
-  --accent: #886429;
-  --accent-hover: #6F5120;
-  --on-accent: #FFFFFF;
-  --accent-text: #7A5A24;
-  --accent-soft: #A88D70;
+  /* Accent citron : prix, mots mis en avant, liserés. 14,6:1 sur la base ; le texte posé dessus est noir (14,2:1) */
+  --accent: #C8F031;
+  --accent-hover: #D6F75A;
+  --on-accent: #11140A;
+  --accent-text: #C8F031;
+  --accent-soft: #E2F79A;
 
-  /* Violet de la référence Fernwood : les boutons importants de la marketplace, l'accent de la landing. Texte blanc 4,6:1 */
-  --violet: #8355F3;
-  --violet-hover: #6F42E0;
-  --on-violet: #FFFFFF;
+  /* Boutons importants de la marketplace (recherche, achat) et point du logo. Ancien nom : violet */
+  --violet: #C8F031;
+  --violet-hover: #D6F75A;
+  --on-violet: #11140A;
 
-  /* Sens : gain en vert soutenu ; perte et erreur en argile */
-  --gain: #1B5029;
-  --error: #8A2E1C;
-  --card-red: #8A2E1C;
-  /* Face d'une carte à jouer */
-  --card-face: #FBFAF4;
-  --card-ink: #15261C;
+  /* Sens : un gain en citron, une perte et une erreur en corail */
+  --gain: #C8F031;
+  --error: #FF8A7A;
+  /* Rouge des cartes : --card-red sur une face claire (4,8:1), --suit-red pour une couleur posée sur le fond sombre (6,9:1) */
+  --card-red: #CC2E22;
+  --suit-red: #FF6B60;
+  --card-face: #F4F6EE;
+  --card-ink: #11140A;
 
   /* Matériau translucide de la barre de navigation (apple-design §12) : le contenu défile dessous */
-  --material: rgb(249 248 241 / .82);
-  --material-solid: #F9F8F1;
+  --material: rgb(14 15 12 / .76);
+  --material-solid: #0E0F0C;
 
-  /* Grille de ranges : forêt = dans la range, taupe = à la frontière, surfaces = hors range */
-  --range-in: #1F3D2B;
-  --range-in-ink: #EEEDE1;
-  --range-border: #A88D70;
-  --range-border-ink: #15261C;
-  --range-allin: #886429;
-  --range-allin-ink: #FFFFFF;
-  --range-out: #E8E6D9;
-  --range-pair: #DCDACB;
-  --range-suited: #E8E6D9;
-  --range-offsuit: #F1F0E6;
-  /* Actions du trainer : deux verts sombres pour jouer, le caramel et le taupe pour les marquer */
-  --act-allin: #15261C;
-  --act-allin-ink: #EEEDE1;
-  --act-3bet: #886429;
-  --act-3bet-ink: #FFFFFF;
-  --act-limp: #A88D70;
-  --act-limp-ink: #15261C;
-  --act-raise: #1F3D2B;
-  --act-raise-ink: #EEEDE1;
-  --act-call: #5F755E;
-  --act-call-ink: #F8F8F1;
-  --act-tight: #82927B;
-  --act-tight-ink: #15261C;
-  --act-loose: #B9C3AF;
-  --act-loose-ink: #15261C;
-  --act-fold: #E8E6D9;
-  --act-fold-ink: #555A4E;
+  /* Grille de ranges : citron = dans la range, clair = tapis, vert sourd = frontière, surfaces = hors range */
+  --range-in: #C8F031;
+  --range-in-ink: #11140A;
+  --range-border: #748B20;
+  --range-border-ink: #F4F6EE;
+  --range-allin: #F4F6EE;
+  --range-allin-ink: #0E0F0C;
+  --range-out: #1C1E18;
+  --range-pair: #2B2E25;
+  --range-suited: #23261E;
+  --range-offsuit: #1A1C16;
+  /* Actions du trainer : citron pour relancer, clair pour le tapis, nuances de citron pour la frontière */
+  --act-allin: #F4F6EE;
+  --act-allin-ink: #0E0F0C;
+  --act-3bet: #6E8A12;
+  --act-3bet-ink: #0E0F0C;
+  --act-limp: #E2F79A;
+  --act-limp-ink: #0E0F0C;
+  --act-raise: #C8F031;
+  --act-raise-ink: #11140A;
+  --act-call: #8D9182;
+  --act-call-ink: #0E0F0C;
+  --act-tight: #E2F79A;
+  --act-tight-ink: #0E0F0C;
+  --act-loose: #637524;
+  --act-loose-ink: #F4F6EE;
+  --act-fold: #1C1F19;
+  --act-fold-ink: #A5A99A;
 
-  /* Voile derrière les modales et calque de contraste pour l'ancien code */
-  --scrim: rgb(21 38 28 / .5);
-  /* Texte posé sur une image assombrie */
+  /* Voile derrière les modales, texte posé sur une image assombrie, calque de contraste de l'ancien code (une teinte du texte) */
+  --scrim: rgb(0 0 0 / .62);
   --on-scrim: #FFFFFF;
-  --overlay: #15261C;
+  --overlay: #FFFFFF;
 
 /* Espacement : base 4 px. Contrôle 8 × 12 ou 16 ; carte 16 ou 24 ; entre groupes 32, 48 ; entre sections 96 (64 sous 768). */
   --space-1: 4px;
@@ -126,114 +129,102 @@
   --font-space: var(--font-text);
   --font-dm-mono: var(--font-text);
 
-  color-scheme: light;
+  color-scheme: dark;
 }
 
-/* Panneaux sombres et caramel : à l'intérieur, les mêmes tokens donnent un texte clair et un bouton clair. */
+/* Panneaux sombres et citron : à l'intérieur, les mêmes tokens donnent un texte clair et un bouton clair. */
 .on-forest, .on-ink, .on-caramel {
-  --border: rgb(238 237 225 / .18);
-  --border-strong: rgb(238 237 225 / .32);
-  --border-input: rgb(238 237 225 / .5);
-  --text: #F8F8F1;
-  --text-2: #EEEDE1;
-  --text-3: #BFC3B2;
-  --text-soft: #BFC3B2;
-  --text-disabled: rgb(238 237 225 / .5);
-  --brand: #EEEDE1;
-  --brand-hover: #FBFAF4;
-  --on-brand: #15261C;
-  --brand-soft: rgb(238 237 225 / .12);
-  --brand-text: #EEEDE1;
-  --focus: #EEEDE1;
-  --accent: #D9B26F;
-  --accent-hover: #E6C78F;
-  --on-accent: #15261C;
-  --accent-text: #D9B26F;
-  --gain: #A9D79B;
-  --error: #EBA794;
-  --card-red: #8A2E1C;
+  --border: rgb(244 246 238 / .14);
+  --border-strong: rgb(244 246 238 / .26);
+  --border-input: rgb(244 246 238 / .46);
+  --text: #F4F6EE;
+  --text-2: #D9DCD0;
+  --text-3: #A5A99A;
+  --text-soft: #A5A99A;
+  --text-disabled: rgb(244 246 238 / .46);
+  --brand: #F4F6EE;
+  --brand-hover: #FFFFFF;
+  --on-brand: #0E0F0C;
+  --brand-soft: rgb(244 246 238 / .12);
+  --brand-text: #F4F6EE;
+  --focus: #F4F6EE;
+  --accent: #C8F031;
+  --accent-hover: #D3F35A;
+  --on-accent: #0E0F0C;
+  --accent-text: #C8F031;
+  --gain: #C8F031;
+  --error: #FF8A7A;
+  --card-red: #CC2E22;
+  --suit-red: #FF6B60;
   --overlay: #FFFFFF;
-  --range-in: #EEEDE1;
-  --range-in-ink: #15261C;
-  --range-border: #A88D70;
-  --range-border-ink: #15261C;
-  --act-allin: #A9D79B;
-  --act-allin-ink: #15261C;
-  --act-3bet: #D9B26F;
-  --act-3bet-ink: #15261C;
-  --act-limp: #A88D70;
-  --act-limp-ink: #15261C;
-  --act-raise: #EEEDE1;
-  --act-raise-ink: #15261C;
-  --act-call: #82927B;
-  --act-call-ink: #15261C;
-  --act-tight: #82927B;
-  --act-tight-ink: #15261C;
-  --act-loose: #3E5A3F;
-  --act-loose-ink: #F8F8F1;
+  --range-in: #C8F031;
+  --range-in-ink: #11140A;
+  --range-border: #748B20;
+  --range-border-ink: #F4F6EE;
+  --act-allin: #F4F6EE;
+  --act-allin-ink: #0E0F0C;
+  --act-3bet: #6E8A12;
+  --act-3bet-ink: #0E0F0C;
+  --act-limp: #E2F79A;
+  --act-limp-ink: #0E0F0C;
+  --act-raise: #C8F031;
+  --act-raise-ink: #11140A;
+  --act-call: #8D9182;
+  --act-call-ink: #0E0F0C;
+  --act-tight: #E2F79A;
+  --act-tight-ink: #0E0F0C;
+  --act-loose: #637524;
+  --act-loose-ink: #F4F6EE;
+  --act-fold: #1C1F19;
+  --act-fold-ink: #A5A99A;
   color-scheme: dark;
   background-color: var(--bg);
   color: var(--text);
 }
-.on-forest { --bg: #1F3D2B; --surface: #1F3D2B; --surface-2: #2C4C38; --surface-3: #3E5A3F; --range-out: #264634; --range-pair: #34543F; --range-suited: #2C4C38; --range-offsuit: #264634; --act-fold: #264634; --act-fold-ink: #BFC3B2; }
-.on-ink { --bg: #15261C; --surface: #15261C; --surface-2: #1F3D2B; --surface-3: #2C4C38; --range-out: #1B3024; --range-pair: #2C4C38; --range-suited: #1F3D2B; --range-offsuit: #1B3024; --act-fold: #1B3024; --act-fold-ink: #BFC3B2; }
-.on-caramel { --bg: #886429; --surface: #886429; --surface-2: #785822; --surface-3: #6A4E1E; --text: #FFFFFF; --text-2: #FBFAF4; --text-3: #F3EFE2; --text-soft: #F3EFE2; --border: rgb(255 255 255 / .22); --border-strong: rgb(255 255 255 / .4); --border-input: rgb(255 255 255 / .6); --brand: #FBFAF4; --brand-hover: #FFFFFF; --brand-text: #FBFAF4; --focus: #FFFFFF; --accent: #FBFAF4; --accent-text: #FBFAF4; --range-out: #785822; --range-pair: #6A4E1E; --range-suited: #785822; --range-offsuit: #7E5D25; --act-fold: #785822; --act-fold-ink: #F3EFE2; }
-/* Le taupe est clair : texte et bouton en encre */
+.on-forest { --bg: #191B15; --surface: #191B15; --surface-2: #20231C; --surface-3: #2B2F26; --range-out: #1C1E18; --range-pair: #2B2E25; --range-suited: #23261E; --range-offsuit: #1A1C16; }
+.on-ink { --bg: #1B1D17; --surface: #1B1D17; --surface-2: #20231C; --surface-3: #2B2F26; --range-out: #1C1E18; --range-pair: #2B2E25; --range-suited: #23261E; --range-offsuit: #1A1C16; }
+/* Le panneau citron : tout en noir dessus, bouton noir */
+.on-caramel {
+  --bg: #C8F031; --surface: #C8F031; --surface-2: #D6F75A; --surface-3: #B8D44E;
+  --border: rgb(17 20 10 / .22); --border-strong: rgb(17 20 10 / .4); --border-input: rgb(17 20 10 / .6);
+  --text: #11140A; --text-2: #11140A; --text-3: #11140A; --text-soft: #11140A; --text-disabled: rgb(17 20 10 / .5);
+  --brand: #0E0F0C; --brand-hover: #171914; --on-brand: #F4F6EE; --brand-soft: rgb(17 20 10 / .12); --brand-text: #11140A; --focus: #11140A;
+  --accent: #11140A; --accent-hover: #171914; --on-accent: #F4F6EE; --accent-text: #11140A;
+  --gain: #11140A; --error: #8A1C10; --card-red: #8A1C10; --suit-red: #8A1C10; --overlay: #11140A;
+  --range-in: #11140A; --range-in-ink: #F4F6EE; --range-border: #11140A; --range-border-ink: #11140A;
+  --range-out: #D6F75A; --range-pair: #B8D44E; --range-suited: #D6F75A; --range-offsuit: #CFF446;
+  --act-fold: #D6F75A; --act-fold-ink: #11140A;
+  color-scheme: light;
+}
+/* Le citron pâle : texte et bouton noirs */
 .on-taupe {
-  --bg: #A88D70; --surface: #A88D70; --surface-2: #B8A085; --surface-3: #C6B199;
-  --border: rgb(21 38 28 / .22); --border-strong: rgb(21 38 28 / .4); --border-input: rgb(21 38 28 / .6);
-  --text: #15261C; --text-2: #15261C; --text-3: #15261C; --text-soft: #15261C; --text-disabled: rgb(21 38 28 / .55);
-  --brand: #15261C; --brand-hover: #1F3D2B; --on-brand: #EEEDE1; --brand-soft: rgb(21 38 28 / .12); --brand-text: #15261C; --focus: #15261C;
-  --accent: #15261C; --accent-hover: #1F3D2B; --on-accent: #EEEDE1; --accent-text: #15261C;
-  --gain: #15261C; --error: #5E1C10; --overlay: #15261C;
-  --range-out: #B8A085; --range-pair: #C6B199; --range-suited: #B8A085; --range-offsuit: #AF977A; --act-fold: #B8A085; --act-fold-ink: #15261C;
+  --bg: #E2F79A; --surface: #E2F79A; --surface-2: #D1E48F; --surface-3: #C0D283;
+  --border: rgb(14 15 12 / .22); --border-strong: rgb(14 15 12 / .4); --border-input: rgb(14 15 12 / .6);
+  --text: #0E0F0C; --text-2: #0E0F0C; --text-3: #0E0F0C; --text-soft: #0E0F0C; --text-disabled: rgb(14 15 12 / .55);
+  --brand: #0E0F0C; --brand-hover: #171914; --on-brand: #F4F6EE; --brand-soft: rgb(14 15 12 / .12); --brand-text: #0E0F0C; --focus: #0E0F0C;
+  --accent: #0E0F0C; --accent-hover: #171914; --on-accent: #F4F6EE; --accent-text: #0E0F0C;
+  --gain: #0E0F0C; --error: #8A1C10; --card-red: #8A1C10; --suit-red: #8A1C10; --overlay: #0E0F0C;
+  --range-in: #0E0F0C; --range-in-ink: #F4F6EE;
+  --range-out: #CDE08C; --range-pair: #BCCD80; --range-suited: #C9DB89; --range-offsuit: #D5E991;
+  --act-allin: #0E0F0C; --act-allin-ink: #F4F6EE; --act-fold: #CDE08C; --act-fold-ink: #0E0F0C;
   background-color: var(--bg);
   color: var(--text);
+  color-scheme: light;
 }
 
-/* Cartes de la marketplace : un beige plus soutenu que la base, la couleur secondaire de la règle 60/30/10.
-   Edgar a refusé les cartes vert foncé et marron foncé le 05/11. */
-.market-card { --surface: #DCD3BE; --surface-2: #D0C6AF; --surface-3: #C5BAA1; --border: rgb(21 38 28 / .18); --text-3: #4F5347; --accent-text: #6A4D1D; }
+/* Cartes de la marketplace : un gris olive à peine plus clair que la base, contour --line, boutons discrets qui ne concurrencent pas les vignettes.
+   Edgar a refusé les cartes vert foncé et marron foncé le 05/11 et validé ces cartes grises le 08/11. */
+.market-card { --surface: #1A1C16; --surface-2: #23261E; --surface-3: #2D3127; --border: rgb(244 246 238 / .12); --text-3: #A5A99A; --accent-text: #C8F031; --brand: #2B2F26; --brand-hover: #363A2F; --on-brand: #F4F6EE; }
 
-/* Landing et trainer : décisions d'Edgar du 05/11, référence Fernwood. Base sable, forêt, violet pour l'accent et les boutons.
-   :root:has(.tr) étend le thème à toute la page du trainer, barre de navigation comprise, quel que soit l'espace (visiteur, élève, coach). */
+/* Landing et trainer : le bouton plein passe au citron.
+   :root:has(.tr) étend le thème à toute la page du trainer, barre de navigation comprise, quel que soit l'espace (visiteur, élève, coach).
+   Next compile ce sélecteur en :is(.theme-sand, .tr, :root:has(.tr)), spécificité 0,2,0 : une règle qui doit primer reprend la même forme. */
 .theme-sand, .tr, :root:has(.tr) {
-  --bg: #E8DCC4; --surface: #F6F0E2; --surface-2: #DDD0B5; --surface-3: #D1C3A6;
-  --border: rgb(20 41 29 / .14); --border-strong: rgb(20 41 29 / .26); --border-input: rgb(20 41 29 / .45);
-  --text: #14291D; --text-2: #1F3D2B; --text-3: #4F4F3E; --text-soft: #857A65;
-  --brand: #8355F3; --brand-hover: #6F42E0; --on-brand: #FFFFFF; --brand-soft: rgb(131 85 243 / .12); --brand-text: #1F3D2B; --focus: #1F3D2B;
-  --accent: #8355F3; --accent-hover: #6F42E0; --on-accent: #FFFFFF; --accent-text: #6235D8; --accent-soft: #C4B0F5;
-  --material: rgb(246 240 226 / .82); --material-solid: #F6F0E2;
-  --range-border: #C4B0F5; --range-border-ink: #14291D; --range-allin: #8355F3; --range-allin-ink: #FFFFFF; --range-out: #DDD0B5; --range-pair: #D1C3A6; --range-suited: #E4D9C2; --range-offsuit: #EFE6D3;
-  /* Actions : forêt pour relancer, violet pour le tapis, lavande pour la frontière */
-  --act-raise: #1F3D2B; --act-raise-ink: #E8DCC4;
-  --act-allin: #8355F3; --act-allin-ink: #FFFFFF;
-  --act-3bet: #4C2FA8; --act-3bet-ink: #FFFFFF;
-  --act-limp: #A98CF5; --act-limp-ink: #14291D;
-  --act-call: #5F755E; --act-call-ink: #F8F8F1;
-  --act-tight: #C4B0F5; --act-tight-ink: #14291D;
-  --act-loose: #DCD1F9; --act-loose-ink: #14291D;
-  --act-fold: #EFE6D3; --act-fold-ink: #4F4F3E;
-  --card-face: #FBF7EC;
+  --brand: #C8F031; --brand-hover: #D6F75A; --on-brand: #11140A; --brand-soft: rgb(200 240 49 / .16);
   background-color: var(--bg);
   color: var(--text);
 }
-.theme-sand .on-forest, .theme-sand .on-ink, .tr .on-forest, .tr .on-ink {
-  --text: #F6F0E2; --text-2: #E8DCC4; --brand: #8355F3; --brand-hover: #6F42E0; --on-brand: #FFFFFF; --brand-text: #E8DCC4; --focus: #E8DCC4;
-  --accent: #C4B0F5; --accent-hover: #D3C4F8; --on-accent: #14291D; --accent-text: #C4B0F5; --range-border: #A98CF5;
-  --act-raise: #E8DCC4; --act-raise-ink: #14291D; --act-allin: #A98CF5; --act-allin-ink: #14291D; --act-tight: #A98CF5; --act-tight-ink: #14291D; --act-loose: #7A5CD6; --act-loose-ink: #FFFFFF; --act-limp: #C4B0F5; --act-limp-ink: #14291D;
-}
-.theme-sand .on-caramel, .tr .on-caramel {
-  --bg: #8355F3; --surface: #8355F3; --surface-2: #7249E6; --surface-3: #6540D6; --text: #FFFFFF; --text-2: #FFFFFF; --text-3: #FFFFFF; --text-soft: #FFFFFF;
-  --brand: #FBFAF4; --on-brand: #14291D; --brand-text: #FFFFFF; --focus: #FFFFFF; --accent: #FBFAF4; --on-accent: #14291D; --accent-text: #FFFFFF;
-  --range-out: #7249E6; --range-pair: #6540D6; --range-suited: #7249E6; --range-offsuit: #7A50EC; --act-fold: #7249E6; --act-fold-ink: #FFFFFF;
-}
-.theme-sand .on-taupe, .tr .on-taupe {
-  --bg: #C4B0F5; --surface: #C4B0F5; --surface-2: #B39CF0; --surface-3: #A58BEB; --text: #14291D; --text-2: #14291D; --text-3: #14291D; --text-soft: #14291D;
-  --brand: #14291D; --brand-hover: #1F3D2B; --on-brand: #F6F0E2; --brand-text: #14291D; --focus: #14291D; --accent: #14291D; --on-accent: #F6F0E2; --accent-text: #14291D;
-  --range-out: #B39CF0; --range-pair: #A58BEB; --range-suited: #B39CF0; --range-offsuit: #BBA6F2; --act-fold: #B39CF0; --act-fold-ink: #14291D;
-  --act-allin: #14291D; --act-allin-ink: #F6F0E2;
-}
+.theme-sand .on-forest, .theme-sand .on-ink, .tr .on-forest, .tr .on-ink { --brand: #C8F031; --brand-hover: #D6F75A; --on-brand: #11140A; }
 
 /* Rayons, familles, échelle, courbes et ombre : déclarés dans @theme static.
    Tailwind v4 les émet tels quels sur :root (ce sont de vraies variables CSS, utilisables partout)
@@ -265,7 +256,7 @@
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);
 
   /* La seule ombre du produit : neutre et faible, sur ce qui flotte (menu, popover, modale, toast). Jamais sur une carte. */
-  --shadow-float: 0 16px 40px -18px rgb(21 38 28 / .34);
+  --shadow-float: 0 16px 40px -18px rgb(0 0 0 / .8);
 }
 
 /* Exposition des couleurs et de l'unité d'espacement aux utilitaires Tailwind (bg-brand, text-brand-text, border-border-strong, p-4 = 16 px…).
@@ -273,6 +264,8 @@
 @theme inline {
   --color-ink: var(--ink);
   --color-forest: var(--forest);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-moss: var(--moss);
   --color-sage: var(--sage);
   --color-cream: var(--cream);

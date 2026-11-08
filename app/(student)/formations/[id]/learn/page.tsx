@@ -481,7 +481,7 @@ function LearnInner() {
                           transition: 'transform 0.2s, background 0.2s' }}
                           onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.transform = 'scale(1.1)'; (e.currentTarget as HTMLDivElement).style.background = `color-mix(in srgb, ${typeColor} 56%, transparent)` }}
                           onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.transform = ''; (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,0,0,0.5)' }}>
-                          <PlayCircle size={22} color="#fff" fill="var(--text)" />
+                          <PlayCircle size={22} color="#fff" fill="var(--ink)" />
                         </div>
                       </button>
                     )}

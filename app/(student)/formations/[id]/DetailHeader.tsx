@@ -171,8 +171,8 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
                 style={{ fontSize: 13, fontWeight: 600, color: SILVER, textDecoration: 'none',
                   padding: '8px 16px', border: '1px solid var(--forest)',
                   borderRadius: 10, transition: 'all 0.2s', whiteSpace: 'nowrap' }}
-                onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.color = CREAM; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--ink)' }}
-                onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.color = SILVER; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--forest)' }}>
+                onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.color = CREAM; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--line-strong)' }}
+                onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.color = SILVER; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--line)' }}>
                 Mon espace
               </Link>
             ) : !loading ? (
@@ -185,8 +185,8 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
                   style={{ fontSize: 13, fontWeight: 600, color: SILVER, textDecoration: 'none',
                     padding: '8px 16px', border: '1px solid var(--forest)',
                     borderRadius: 10, transition: 'all 0.2s', whiteSpace: 'nowrap' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.color = CREAM; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--ink)' }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.color = SILVER; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--forest)' }}>
+                  onMouseEnter={e => { (e.currentTarget as HTMLAnchorElement).style.color = CREAM; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--line-strong)' }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLAnchorElement).style.color = SILVER; (e.currentTarget as HTMLAnchorElement).style.borderColor = 'var(--line)' }}>
                   Devenir coach
                 </Link>
               </>

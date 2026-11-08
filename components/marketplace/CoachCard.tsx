@@ -25,7 +25,7 @@ export default function CoachCard({ coach, onOpen }: { coach: any; onOpen: () =>
       onMouseLeave={() => setHovered(false)}
       style={{
         background: hovered ? CARD_HOV : CARD,
-        border: `1.5px solid ${hovered ? 'var(--ink)' : 'var(--forest)'}`,
+        border: `1.5px solid ${hovered ? 'var(--line-strong)' : 'var(--line)'}`,
         borderRadius: 16,
         cursor: 'pointer',
         transition: 'border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease',
