@@ -34,6 +34,48 @@ test.describe('Pages publiques', () => {
     await expect(guess.getByRole('button', { name: 'Vérifier' })).toBeVisible()
   })
 
+  test('landing : le hero est le vrai trainer, déjà rendu par le serveur', async ({ request }) => {
+    const html = await (await request.get('/')).text()
+    expect(html).toContain('tr-table')
+    expect(html).toContain('tr-spot-title')
+  })
+
+  test('landing : jouer une main du trainer sans compte, sans la range', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/')
+    const outil = page.locator('#exercice')
+    await expect(outil.locator('.tr-table')).toBeVisible()
+    await expect(outil.locator('.tr-mx')).toHaveCount(0)
+    await outil.getByRole('button', { name: /^Fold/ }).click()
+    await expect(outil.locator('.tr-verdict')).toContainText(/Juste|Faux/)
+    await expect(outil.locator('.tr-key.is-correct')).toHaveCount(1)
+  })
+
+  test('landing : Espace fait toujours défiler la page après une réponse', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/')
+    const outil = page.locator('#exercice')
+    await outil.getByRole('button', { name: /^Fold/ }).click()
+    await expect(outil.locator('.tr-verdict')).toContainText(/Juste|Faux/)
+    await page.locator('h1').click()
+    const avant = await page.evaluate(() => window.scrollY)
+    await page.keyboard.press('Space')
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(avant)
+    await expect(outil.locator('.tr-score dd').first()).toHaveText('1/5')
+  })
+
+  test('landing : cinq mains, puis la suite demande un compte', async ({ page }) => {
+    await page.clock.install()
+    await page.goto('/')
+    const outil = page.locator('#exercice')
+    for (let main = 1; main <= 5; main++) {
+      await outil.getByRole('button', { name: /^Fold/ }).click()
+      await outil.getByRole('button', { name: main < 5 ? 'Main suivante' : 'Voir le résultat' }).click()
+    }
+    await expect(outil.getByRole('link', { name: /Créer mon compte pour continuer/ })).toHaveAttribute('href', '/trainer/ranges')
+    await expect(outil.getByRole('button', { name: 'Réglages' })).toHaveCount(0)
+  })
+
   test('landing : les outils du trainer ne répètent pas la grille de l’exercice', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('#entrainer .lp-rg')).toHaveCount(0)

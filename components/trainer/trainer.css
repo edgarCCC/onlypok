@@ -80,6 +80,9 @@
 .tr-card-suit { margin-top: 2px; font-size: 1.125rem; }
 .tr-card.is-red { color: var(--card-red); }
 .tr-stack { position: absolute; left: 50%; top: calc(100% + 18px); color: var(--text-3); font-size: 11px; font-variant-numeric: tabular-nums; transform: translateX(-50%); }
+/* Petit écran : une table plus haute, pour que les cartes ne mordent pas sur le pot (vérifié à 320, 375 et 390 px) */
+@media (max-width: 479px) { .tr-table { aspect-ratio: 16 / 9; } }
+@media (max-width: 379px) { .tr-table { aspect-ratio: 3 / 2; } }
 
 /* Les touches : un contour et une pastille à la couleur de l'action ; le plein est réservé au résultat. */
 .tr-keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: var(--space-2); }

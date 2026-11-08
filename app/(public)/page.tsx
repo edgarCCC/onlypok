@@ -1,10 +1,10 @@
 import type { Metadata } from 'next'
 import LandingPage from '@/components/landing/v2/LandingPage'
-import { DRILL_SEQUENCE, DRILL_STACK, buildDrillRanges, handOfDay } from '@/lib/ranges/drill'
+import { scenarioOfDay } from '@/components/trainer/scenario'
 import { getShowcase } from '@/lib/showcase'
 
 /* Landing publique (D4). Composant serveur : quatre requêtes anonymes (lib/showcase.ts), une main du jour
-   déterministe (date UTC), des données déjà prêtes passées aux sections. Un visiteur connecté est redirigé
+   déterministe (date UTC) pour le trainer du hero, des données déjà prêtes passées aux sections. Un visiteur connecté est redirigé
    par proxy.ts vers son espace (sauf ?preview=1). Aucun cookie n'est lu : la page est statique, régénérée
    toutes les 5 minutes, ce qui suffit pour un seuil. */
 export const revalidate = 300
@@ -23,9 +23,7 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const now = new Date()
   const showcase = await getShowcase(now)
-  const ranges = buildDrillRanges()
-  const sequence = [...DRILL_SEQUENCE]
-  const firstHand = handOfDay(ranges[sequence[0]][DRILL_STACK], now)
+  const firstSpot = scenarioOfDay(now)
 
-  return <LandingPage showcase={showcase} drill={{ ranges, sequence, firstHand }} year={now.getUTCFullYear()} />
+  return <LandingPage showcase={showcase} firstSpot={firstSpot} year={now.getUTCFullYear()} />
 }

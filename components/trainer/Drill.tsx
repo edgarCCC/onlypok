@@ -2,42 +2,34 @@
 // Le drill : une main, une action, la range peut rester masquée ou s'ouvrir à la demande.
 // Aucune attente sur le chemin de l'entrée (apple-design §1 et §3) : une bonne réponse enchaîne seule, « Main suivante » coupe l'attente,
 // une erreur reste affichée tant que tu n'as pas lu la grille.
+// Le même composant sert de module au hero de la landing : premier spot tiré par le serveur, clavier limité à l'outil, lien vers la suite en fin de série.
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ALL_169, GTO, countCombos, getNeighbors, makeCards, pick } from '@/lib/ranges/gto'
+import { GTO, countCombos } from '@/lib/ranges/gto'
 import { cx } from '@/lib/cx'
 import { ACTION_KEY, TOTAL_COMBOS, familyOf, formatPct, type Position } from './actions'
 import Matrix from './Matrix'
+import { drawScenario, type Scenario } from './scenario'
 import { ActionPath, Table, cardsSentence } from './Spot'
 
 const ADVANCE_MS = 1400
 
-interface Scenario { cards: [string, string]; hand: string; position: Position; stack: number }
 interface Result { hand: string; position: Position; stack: number; userAction: string; correctAction: string; pts: number; label: string }
 
 export interface DrillProps {
   positions: Position[]
   stacks: number[]
   count: number
-  onOpenSettings: () => void
-  onError: (message: string) => void
-}
-
-function draw(positions: Position[], stacks: number[]): Scenario | null {
-  const keys = Object.keys(GTO).filter((key) => {
-    const [position, stack] = key.split('_')
-    return positions.includes(position as Position) && stacks.includes(Number(stack))
-  })
-  if (!keys.length) return null
-  const key = pick(keys)
-  const [position, stack] = key.split('_')
-  const range = GTO[key]
-  const active = new Set<string>()
-  Object.keys(range).forEach((action) => { if (action !== 'name') range[action].forEach((hand) => active.add(hand)) })
-  const border = new Set<string>()
-  active.forEach((hand) => getNeighbors(hand).forEach((next) => { if (!active.has(next)) border.add(next) }))
-  const roll = Math.random()
-  const hand = (roll < 0.45 ? pick([...active]) : roll < 0.9 ? pick([...border]) : pick(ALL_169)) || 'AA'
-  return { cards: makeCards(hand), hand, position: position as Position, stack: Number(stack) }
+  onOpenSettings?: () => void
+  onError?: (message: string) => void
+  /** Premier spot, tiré par le serveur : affiché dès le premier rendu, sans trou ni décalage (landing). */
+  initial?: Scenario
+  /** Raccourcis clavier : dans toute la page (trainer) ou seulement quand le focus est dans l'outil (landing, où Espace doit continuer à faire défiler). */
+  keyScope?: 'page' | 'tool'
+  /** Fin de série : un lien vers la suite à la place de « Réglages » (landing : créer un compte). */
+  cta?: { href: string; label: string }
+  /** La range à côté de la table. La landing la retire, le verdict suffit (Edgar, 08/11). */
+  withRange?: boolean
 }
 
 function correctActionOf(rangeKey: string, hand: string) {
@@ -55,8 +47,8 @@ function grade(action: string, correct: string): { label: string; pts: number } 
   return accepted ? { label: 'Juste', pts: 1 } : { label: 'Faux', pts: 0 }
 }
 
-export default function Drill({ positions, stacks, count, onOpenSettings, onError }: DrillProps) {
-  const [scenario, setScenario] = useState<Scenario | null>(null)
+export default function Drill({ positions, stacks, count, onOpenSettings, onError, initial, keyScope = 'page', cta, withRange = true }: DrillProps) {
+  const [scenario, setScenario] = useState<Scenario | null>(initial ?? null)
   const [index, setIndex] = useState(0)
   const [answered, setAnswered] = useState<Result | null>(null)
   const [results, setResults] = useState<Result[]>([])
@@ -64,12 +56,13 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
   const [finished, setFinished] = useState(false)
   const timer = useRef<number | null>(null)
   const keysRef = useRef<HTMLDivElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
 
   const clearTimer = () => { if (timer.current !== null) { window.clearTimeout(timer.current); timer.current = null } }
 
   const deal = useCallback(() => {
-    const next = draw(positions, stacks)
-    if (!next) { onError('Aucune range pour cette combinaison : ajoute une position ou une profondeur.'); onOpenSettings(); return }
+    const next = drawScenario(positions, stacks)
+    if (!next) { onError?.('Aucune range pour cette combinaison : ajoute une position ou une profondeur.'); onOpenSettings?.(); return }
     setScenario(next)
     setAnswered(null)
     setPeek(false)
@@ -82,8 +75,9 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
   }, [deal])
 
   // Une nouvelle sélection relance la série ; le tirage est aléatoire, il n'a lieu que dans le navigateur.
+  // Avec un premier spot venu du serveur, il est déjà en place : rien à tirer au montage.
   // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { restart(); return clearTimer }, [restart])
+  useEffect(() => { if (!initial) restart(); return clearTimer }, [restart, initial])
 
   const rangeKey = scenario ? `${scenario.position}_${scenario.stack}` : ''
   const range = rangeKey ? GTO[rangeKey] : undefined
@@ -121,6 +115,7 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || finished) return
+      if (keyScope === 'tool' && !rootRef.current?.contains(event.target as Node)) return
       const target = event.target as HTMLElement
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
       if (answered) {
@@ -132,9 +127,9 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [answered, finished, buttons, answer, next])
+  }, [answered, finished, buttons, answer, next, keyScope])
 
-  if (finished) return <Summary results={results} count={count} onReplay={restart} onOpenSettings={onOpenSettings} />
+  if (finished) return <Summary results={results} count={count} onReplay={restart} onOpenSettings={onOpenSettings} cta={cta} />
   if (!scenario || !range) return <div className="tr-main" />
 
   const points = results.reduce((sum, result) => sum + result.pts, 0)
@@ -142,7 +137,7 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
   const name = range.name[0]
 
   return (
-    <div className="tr-main">
+    <div ref={rootRef} className="tr-main">
       <section className="tr-spot" aria-label="La main à jouer">
         <header className="tr-spot-head">
           <div>
@@ -192,21 +187,23 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
         </div>
       </section>
 
-      <section className="tr-panel" aria-label="La range de ce spot">
-        <header className="tr-panel-head">
-          <div>
-            <p className="t-caps">Range d’ouverture</p>
-            <p className="tr-panel-title">{name} · {scenario.stack} bb</p>
-          </div>
-          {!answered && (
-            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-pressed={peek} onClick={() => setPeek((value) => !value)}>
-              {peek ? 'Masquer' : 'Voir la range'}
-            </button>
-          )}
-        </header>
-        <Matrix actionOf={(combo) => comboMap[combo]} current={scenario.hand} revealed={revealed} />
-        <Split split={split} visible={revealed} />
-      </section>
+      {withRange && (
+        <section className="tr-panel" aria-label="La range de ce spot">
+          <header className="tr-panel-head">
+            <div>
+              <p className="t-caps">Range d’ouverture</p>
+              <p className="tr-panel-title">{name} · {scenario.stack} bb</p>
+            </div>
+            {!answered && (
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-pressed={peek} onClick={() => setPeek((value) => !value)}>
+                {peek ? 'Masquer' : 'Voir la range'}
+              </button>
+            )}
+          </header>
+          <Matrix actionOf={(combo) => comboMap[combo]} current={scenario.hand} revealed={revealed} />
+          <Split split={split} visible={revealed} />
+        </section>
+      )}
     </div>
   )
 }
@@ -236,7 +233,9 @@ function Split({ split, visible }: { split: { action: string; combos: number }[]
   )
 }
 
-function Summary({ results, count, onReplay, onOpenSettings }: { results: Result[]; count: number; onReplay: () => void; onOpenSettings: () => void }) {
+interface SummaryProps { results: Result[]; count: number; onReplay: () => void; onOpenSettings?: () => void; cta?: { href: string; label: string } }
+
+function Summary({ results, count, onReplay, onOpenSettings, cta }: SummaryProps) {
   const good = results.filter((result) => result.pts > 0).length
   const errors = results.filter((result) => result.userAction !== result.correctAction && result.pts < 1)
   const headline = `${Math.round((good / Math.max(1, results.length)) * 100)} %`
@@ -266,8 +265,17 @@ function Summary({ results, count, onReplay, onOpenSettings }: { results: Result
         <p className="t-2">Aucune erreur sur cette série.</p>
       )}
       <div className="tr-summary-actions">
-        <button type="button" className="ui-btn ui-btn-primary" onClick={onReplay}>Rejouer</button>
-        <button type="button" className="ui-btn ui-btn-secondary" onClick={onOpenSettings}>Réglages</button>
+        {cta ? (
+          <>
+            <Link href={cta.href} className="ui-btn ui-btn-primary">{cta.label}<span aria-hidden="true"> →</span></Link>
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={onReplay}>Rejouer</button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="ui-btn ui-btn-primary" onClick={onReplay}>Rejouer</button>
+            {onOpenSettings && <button type="button" className="ui-btn ui-btn-secondary" onClick={onOpenSettings}>Réglages</button>}
+          </>
+        )}
       </div>
     </div>
   )
