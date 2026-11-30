@@ -11,3 +11,8 @@ export const REVIEW_REPLY_MAX_LENGTH = 1000
 
 /* Contact légal : à remplacer par l'adresse réelle une fois le domaine acheté (mentions légales). */
 export const CONTACT_EMAIL = '[À COMPLÉTER]'
+
+/* Reversements aux coachs (F3), règles « dû » à valider par Edgar (lib/payouts.ts).
+   Coaching : une séance jouée devient due 48 h après son heure. Formation ou vidéo : 14 jours après l'achat. */
+export const PAYOUT_COACHING_HOLD_HOURS = 48
+export const PAYOUT_CONTENT_HOLD_DAYS = 14
