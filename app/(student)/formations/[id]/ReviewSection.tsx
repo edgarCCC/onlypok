@@ -344,7 +344,7 @@ export function ReviewModal({ typeColor, reviewRatings, setReviewRatings, review
 }
 
 /* ─── Reviews section — pleine largeur centrée (Image #28) ─────────────────── */
-export default function ReviewSection({ reviews, avgRating, distribution, categoryAvgs, typeColor, hasPurchased, userHasReview, onOpenReviewModal, contentType, formation }: {
+export default function ReviewSection({ reviews, avgRating, distribution, categoryAvgs, typeColor, hasPurchased, userHasReview, onOpenReviewModal, contentType, formation, videoUrl }: {
   reviews: any[]
   avgRating: number | null
   distribution: { star: number; count: number; pct: number }[]
@@ -355,6 +355,7 @@ export default function ReviewSection({ reviews, avgRating, distribution, catego
   onOpenReviewModal: () => void
   contentType: string
   formation: any
+  videoUrl: string | null
 }) {
   return (
     <div id="comments-section" style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '0 40px 100px' }}>
@@ -416,11 +417,12 @@ export default function ReviewSection({ reviews, avgRating, distribution, catego
           </>
         )}
 
-        {(contentType === 'video' || contentType === 'formation') && (
+        {/* Vidéo sans lien = pas d'accès : pas de commentaires (sinon écrits sous formation_id). */}
+        {((contentType === 'video' && !!videoUrl) || contentType === 'formation') && (
           <VideoComments
             formationId={formation.id}
             coachId={formation.coach?.id}
-            videoUrl={contentType === 'video' ? formation.video_url : undefined}
+            videoUrl={contentType === 'video' ? videoUrl ?? undefined : undefined}
           />
         )}
       </div>

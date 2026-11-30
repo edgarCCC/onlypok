@@ -14,7 +14,7 @@ import { HIGHLIGHTS_COACHING, HIGHLIGHTS_FORMATION, HIGHLIGHTS_VIDEO } from '@/l
 import SelectInput from '@/components/ui/SelectInput'
 import NumberStepper from '@/components/ui/NumberStepper'
 import VideoUrlCheck from '@/components/formations/VideoUrlCheck'
-import { videoLinkColumns, writeLessonVideo, syncFormationVideo, isVideoLinkRefused } from '@/lib/video-columns'
+import { videoLinkColumns, writeLessonVideo, syncFormationVideo, isVideoLinkRefused, readFormationVideoUrl } from '@/lib/video-columns'
 import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
 import { coachingPrice, contentNet, formatPrice } from '@/lib/fees'
 
@@ -87,6 +87,9 @@ export default function EditFormationPage() {
   const students = formation?.formation_purchases?.[0]?.count ?? 0
   const revenue  = (formation?.price ?? 0) * students
 
+  /* Lien vidéo non chargé (lecture formation_videos ratée) : on n'écrit pas le
+     lien tant que le coach ne l'a pas ressaisi, pour ne pas effacer le vrai. */
+  const videoLinkUnloaded = useRef(false)
   useEffect(() => {
     if (!id) return
     const load = async () => {
@@ -94,7 +97,14 @@ export default function EditFormationPage() {
         .from('formations')
         .select('*, formation_purchases(count)')
         .eq('id', id).single()
-      setFormation(f)
+      /* Le lien d'une vidéo payante vit dans formation_videos (sql/video-url-hide.sql
+         vide formations.video_url) : sans cette lecture, l'autosave effacerait le miroir. */
+      let videoUrl = f?.video_url ?? null
+      if (f?.content_type === 'video') {
+        try { videoUrl = await readFormationVideoUrl(supabase, String(id), f.video_url) }
+        catch (e) { videoLinkUnloaded.current = true; console.error(e) }
+      }
+      setFormation(f ? { ...f, video_url: videoUrl } : f)
       if (f?.content_type) setContentType(f.content_type as ContentType)
       if (f?.thumbnail_crop) { setZoom(f.thumbnail_crop.zoom ?? 1); setPosition({ x: f.thumbnail_crop.x ?? 50, y: f.thumbnail_crop.y ?? 50 }) }
       if (Array.isArray(f?.highlights)) setHighlights(f.highlights)
@@ -125,7 +135,7 @@ export default function EditFormationPage() {
       /* Contenu payant : un lien qui n'est ni YouTube ni Vimeo n'est pas enregistré
          (VideoUrlCheck l'affiche en rouge) ; les autres champs le sont. */
       const isVideo     = updated.content_type === 'video'
-      const refusedLink = isVideo && isVideoLinkRefused(updated.video_url, (updated.price ?? 0) > 0)
+      const refusedLink = isVideo && (videoLinkUnloaded.current || isVideoLinkRefused(updated.video_url, (updated.price ?? 0) > 0))
       await supabase.from('formations').update({
         title:          updated.title,
         description:    updated.description,
@@ -140,8 +150,12 @@ export default function EditFormationPage() {
       }).eq('id', id)
       /* Miroir protégé du lien vidéo (formation_videos, V1) : non bloquant tant
          que V2 n'a pas basculé les lectures élève dessus. */
-      if (isVideo && !refusedLink) await syncFormationVideo(supabase, String(id), updated.video_url)
+      /* Jamais de suppression ici : un lien vide ne retire la ligne que via changeType. */
+      const synced = isVideo && !refusedLink && updated.video_url?.trim()
+        ? await syncFormationVideo(supabase, String(id), updated.video_url)
+        : true
       setSaving(false)
+      if (!synced) return // échec du miroir (console.error) : pas de « Sauvegardé »
       setSaved(true)
       setTimeout(() => setSaved(false), 2500)
     }, 800)
@@ -158,6 +172,7 @@ export default function EditFormationPage() {
   }, [formation, packs, autoSave])
 
   const updateField = (key: string, value: any) => {
+    if (key === 'video_url') videoLinkUnloaded.current = false
     const updated = { ...formation, [key]: value }
     setFormation(updated)
     autoSave(updated, packs, highlights)
@@ -170,8 +185,9 @@ export default function EditFormationPage() {
     /* Miroir formation_videos : ligne supprimée quand le type quitte « video »
        (V4 : supprimer aussi l'asset chez l'hébergeur), recréée depuis l'ancien
        lien quand il y revient, sauf lien refusé (payant sans YouTube/Vimeo). */
-    const link = t === 'video' && !isVideoLinkRefused(formation?.video_url, (formation?.price ?? 0) > 0) ? formation?.video_url : null
-    await syncFormationVideo(supabase, String(id), link)
+    const link = t === 'video' && !videoLinkUnloaded.current && !isVideoLinkRefused(formation?.video_url, (formation?.price ?? 0) > 0) ? formation?.video_url?.trim() : null
+    if (t !== 'video') await syncFormationVideo(supabase, String(id), null)
+    else if (link) await syncFormationVideo(supabase, String(id), link)
   }
 
   const togglePublish = async () => {

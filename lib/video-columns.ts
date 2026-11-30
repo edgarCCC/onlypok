@@ -82,14 +82,41 @@ export async function writeLessonVideo<R extends PromiseLike<WriteResult>>(
   return await run(legacy)
 }
 
+/** Lien de la vidéo d'une formation « video » : formation_videos d'abord (RLS :
+    gratuite, acheteur, coach propriétaire, admin), sinon l'ancien
+    formations.video_url (base sans sql/video-hosting.sql ; colonne vidée pour
+    le payant par sql/video-url-hide.sql). Côté serveur, n'appeler qu'APRÈS
+    avoir vérifié l'accès : tant que video-url-hide.sql n'est pas passé, le
+    repli est lisible de tous. Repli SEULEMENT si la table est absente : toute
+    autre erreur est levée (un lien vide lu à tort pourrait être réécrit et
+    effacer le vrai lien). */
+export async function readFormationVideoUrl(
+  supabase: SupabaseClient,
+  formationId: string,
+  legacyUrl: string | null | undefined,
+): Promise<string | null> {
+  const legacy = legacyUrl?.trim() || null
+  const { data, error } = await supabase
+    .from('formation_videos')
+    .select('video_url')
+    .eq('formation_id', formationId)
+    .maybeSingle()
+  if (error) {
+    if (!isMissingTableError(error)) throw new Error(`[video-columns] lecture formation_videos (${formationId}) : ${error.message}`)
+    console.warn('[video-columns] table formation_videos absente (sql/video-hosting.sql non exécuté) : lecture de formations.video_url')
+    return legacy
+  }
+  return data?.video_url?.trim() || legacy
+}
+
 /** Miroir protégé de formations.video_url : une ligne par formation « video »,
-    supprimée quand le lien est retiré. Non bloquant tant que V2 n'a pas basculé
-    les lectures élève sur formation_videos. */
+    supprimée quand le lien est retiré. Renvoie false sur un vrai échec (table
+    absente = true : base sans sql/video-hosting.sql). */
 export async function syncFormationVideo(
   supabase: SupabaseClient,
   formationId: string,
   url: string | null | undefined,
-): Promise<void> {
+): Promise<boolean> {
   const link = url?.trim() ?? ''
   const { video_provider, video_asset_id } = videoLinkColumns(link)
   const { error } = link
@@ -103,10 +130,11 @@ export async function syncFormationVideo(
           { onConflict: 'formation_id' },
         )
     : await supabase.from('formation_videos').delete().eq('formation_id', formationId)
-  if (!error) return
+  if (!error) return true
   if (isMissingTableError(error)) {
     console.warn('[video-columns] table formation_videos absente (sql/video-hosting.sql non exécuté) : miroir ignoré')
-    return
+    return true
   }
-  console.warn(`[video-columns] formation_videos (${formationId}) : ${error.message}`)
+  console.error(`[video-columns] formation_videos (${formationId}) : ${error.message}`)
+  return false
 }

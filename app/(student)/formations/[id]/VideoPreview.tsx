@@ -249,21 +249,23 @@ export default function VideoPreview({ url, type, color, onEnded }: {
 }
 
 /* ─── Sales-page video block (full player / preview / preview-ended lock) ───── */
-export function SalesVideoSection({ videoUrl, videoType, canWatchFull, thumbnailUrl, typeColor, previewEnded, setPreviewEnded, paying, ctaLabel, onCTA }: {
-  videoUrl: string
+/* videoUrl n'est fourni par le serveur qu'à qui a le droit de voir la vidéo
+   (gratuite, achetée, coach propriétaire, admin). Sans lien : encart verrouillé.
+   L'ancien aperçu de 60 s chargeait la vidéo payante entière dans le navigateur
+   (lien lisible) : il n'est plus proposé tant qu'aucune bande-annonce distincte
+   n'existe. */
+export function SalesVideoSection({ videoUrl, videoType, thumbnailUrl, typeColor, paying, ctaLabel, onCTA }: {
+  videoUrl: string | null
   videoType: string
-  canWatchFull: boolean
   thumbnailUrl?: string | null
   typeColor: string
-  previewEnded: boolean
-  setPreviewEnded: (v: boolean) => void
   paying: boolean
   ctaLabel: string
   onCTA: () => void
 }) {
   return (
     <div style={{ marginBottom: 32 }}>
-      {canWatchFull ? (
+      {videoUrl ? (
         <>
           <VideoPlayer url={videoUrl} type={videoType} />
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
@@ -277,8 +279,6 @@ export function SalesVideoSection({ videoUrl, videoType, canWatchFull, thumbnail
             </button>
           </div>
         </>
-      ) : !previewEnded ? (
-        <VideoPreview url={videoUrl} type={videoType} color={typeColor} onEnded={() => setPreviewEnded(true)} />
       ) : (
         <div style={{ position: 'relative', borderRadius: 12, overflow: 'hidden', aspectRatio: '16/9' }}>
           {thumbnailUrl
@@ -286,10 +286,9 @@ export function SalesVideoSection({ videoUrl, videoType, canWatchFull, thumbnail
             : <div style={{ position: 'absolute', inset: 0, background: 'var(--bg)' }} />}
           <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, textAlign: 'center' }}>
             <Lock size={20} color={SILVER} />
-            <p style={{ fontSize: 15, fontWeight: 700, color: CREAM, margin: 0 }}>Fin de la prévisualisation</p>
+            <p style={{ fontSize: 15, fontWeight: 700, color: CREAM, margin: 0 }}>Vidéo réservée aux acheteurs</p>
             <p style={{ fontSize: 13, color: SILVER, margin: 0 }}>Achetez pour accéder au contenu complet</p>
             <div style={{ display: 'flex', gap: 10 }}>
-              <button onClick={() => setPreviewEnded(false)} style={{ padding: '9px 18px', borderRadius: 9, border: '1px solid color-mix(in srgb, var(--brand) 15%, transparent)', background: 'color-mix(in srgb, var(--brand) 7%, transparent)', color: CREAM, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>↩ Revoir</button>
               <button onClick={onCTA} disabled={paying} style={{ padding: '9px 20px', borderRadius: 9, border: 'none', background: typeColor, color: 'var(--on-brand)', fontSize: 13, fontWeight: 700, cursor: paying ? 'wait' : 'pointer' }}>{paying ? 'Redirection…' : ctaLabel}</button>
             </div>
           </div>

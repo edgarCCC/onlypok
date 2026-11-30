@@ -15,7 +15,9 @@ export default async function FormationsPage() {
   const [{ data: formations }, { data: reviews }, { data: qualifiedProofs }, { data: coachesRaw }, { data: coachReviews }] = await Promise.all([
     supabase
       .from('formations')
-      .select('*, coach:profiles(id, username, avatar_url, is_pro, years_experience, variants)')
+      /* Colonnes explicites : seules celles lues par FormationsPageClient,
+         NetflixRow et FormationCard partent vers le navigateur. */
+      .select('id, coach_id, title, short_desc, price, level, variant, content_type, video_url, thumbnail_url, thumbnail_crop, duration_minutes, modules_count, created_at, coach:profiles(id, username, avatar_url, is_pro, years_experience, variants)')
       .eq('published', true)
       .order('created_at', { ascending: false }),
     supabase
@@ -51,7 +53,9 @@ export default async function FormationsPage() {
       .filter(([, cats]) => cats.has('stats') && cats.has('longterme'))
       .map(([id]) => id)
   )
-  const visibleFormations = formations ?? []
+  // Lien en clair seulement pour le gratuit (bouton « lecture » des cartes) :
+  // jamais celui d'une vidéo payante dans le payload (V2).
+  const visibleFormations = (formations ?? []).map(f => (f.price === 0 ? f : { ...f, video_url: null }))
 
   // Annuaire coachs (onglet Coachs) — notes moyennes + flag "Non vérifié"
   const ratingMap: Record<string, { sum: number; count: number }> = {}
@@ -64,8 +68,9 @@ export default async function FormationsPage() {
   // (les formations sont triées de la plus récente à la plus ancienne)
   const coachingByCoach = new Map<string, string>()
   for (const f of visibleFormations) {
-    if ((f.content_type ?? 'formation') === 'coaching' && f.coach?.id && !coachingByCoach.has(f.coach.id)) {
-      coachingByCoach.set(f.coach.id, f.id)
+    // coach_id = coach.id (clé de la jointure), typé sans le tableau de PostgREST
+    if ((f.content_type ?? 'formation') === 'coaching' && f.coach && f.coach_id && !coachingByCoach.has(f.coach_id)) {
+      coachingByCoach.set(f.coach_id, f.id)
     }
   }
 

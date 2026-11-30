@@ -1,6 +1,7 @@
 import Stripe from 'stripe'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 import { recordPurchaseFromSession } from '@/lib/purchases'
+import { readFormationVideoUrl } from '@/lib/video-columns'
 import FormationDetailClient from './FormationDetailClient'
 import { notFound } from 'next/navigation'
 
@@ -34,6 +35,12 @@ async function loadProgram(supabase: ServerSupabase, formationId: string): Promi
       pdf_url:   media.get(l.id)?.pdf_url ?? null,
     })),
   }))
+}
+
+async function isAdmin(supabase: ServerSupabase, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from('profiles').select('role').eq('id', userId).maybeSingle()
+  if (error) console.error('[formations/:id] lecture du rôle :', error.message)
+  return data?.role === 'admin'
 }
 
 export default async function FormationDetailPage({
@@ -125,10 +132,24 @@ export default async function FormationDetailPage({
   const hasPurchased  = val(4, formation.price === 0) as boolean
   const userHasReview = user ? reviews.some((rv: any) => rv.student_id === user.id) : false
 
+  /* Vidéo d'une formation « video » : le lien ne part vers le navigateur que
+     pour qui a le droit (gratuite ou achetée, coach propriétaire, admin) ;
+     formations.video_url est retiré de l'objet sérialisé dans tous les cas. */
+  const { video_url: legacyVideoUrl, ...publicFormation } = formation
+  const canWatchVideo = formation.content_type === 'video'
+    && (hasPurchased || (!!user && (formation.coach_id === user.id || await isAdmin(supabase, user.id))))
+  const videoUrl = canWatchVideo
+    ? await readFormationVideoUrl(supabase, id, legacyVideoUrl).catch((e: unknown) => {
+        console.error('[formations/:id]', e instanceof Error ? e.message : e)
+        return null // lecture ratée : encart verrouillé plutôt qu'une page en erreur
+      })
+    : null
+
   return (
     <FormationDetailClient
       formationId={id}
-      initialFormation={formation}
+      initialFormation={publicFormation}
+      videoUrl={videoUrl}
       initialChapters={chapters}
       initialReviews={reviews}
       initialProofs={proofs}

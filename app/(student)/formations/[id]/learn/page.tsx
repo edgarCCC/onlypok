@@ -13,6 +13,7 @@ import Link from 'next/link'
 import FourAcesLoader from '@/components/FourAcesLoader'
 import VideoStudio from '@/components/VideoStudio'
 import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
+import { readFormationVideoUrl } from '@/lib/video-columns'
 
 const BG     = 'var(--bg)'
 const SURF   = 'color-mix(in srgb, var(--overlay) 3%, transparent)'
@@ -262,7 +263,11 @@ function LearnInner() {
           setCurrentLesson({
             id: f.id,
             title: f.title,
-            video_url: f.video_url ?? null,
+            /* formation_videos (protégée), repli sur l'ancien formations.video_url */
+            video_url: await readFormationVideoUrl(supabase, f.id, f.video_url).catch((e: unknown) => {
+              console.error('[learn]', e instanceof Error ? e.message : e)
+              return null
+            }),
             thumbnail_url: f.thumbnail_url ?? null,
             is_free: free,
           })

@@ -41,6 +41,7 @@ function HighlightRow({ icon, title, desc }: { icon: React.ReactNode; title: str
 export default function FormationDetailClient({
   formationId,
   initialFormation,
+  videoUrl,
   initialChapters,
   initialReviews,
   initialProofs,
@@ -50,6 +51,8 @@ export default function FormationDetailClient({
 }: {
   formationId: string
   initialFormation: any
+  /** Lien de la vidéo, fourni par le serveur seulement à qui a le droit de la voir. */
+  videoUrl: string | null
   initialChapters: any[]
   initialReviews: any[]
   initialProofs: any[]
@@ -110,7 +113,6 @@ export default function FormationDetailClient({
   const [proofs,         setProofs]         = useState<Proof[]>(initialProofs)
   const [coCoaches,      setCoCoaches]      = useState<any[]>(initialCoCoaches)
   const [showProofModal, setShowProofModal] = useState(false)
-  const [previewEnded, setPreviewEnded] = useState(false)
 
   /* lesson player */
   const [playingLesson, setPlayingLesson] = useState<{ url: string; type: string; title: string } | null>(null)
@@ -358,9 +360,10 @@ export default function FormationDetailClient({
   }
 
   /* video on sales page */
-  const showVideoOnPage = contentType === 'video' && formation.video_url
-  const videoType = formation.video_url?.includes('vimeo') ? 'vimeo' : 'youtube'
-  const canWatchFull = hasPurchased || effectivePrice === 0
+  /* Sans lien (pas de droit), la section affiche l'encart verrouillé : le lien
+     d'une vidéo payante n'est jamais envoyé au navigateur d'un non-acheteur. */
+  const showVideoOnPage = contentType === 'video' && (!!videoUrl || effectivePrice > 0)
+  const videoType = videoUrl?.includes('vimeo') ? 'vimeo' : 'youtube'
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: CREAM,
@@ -446,13 +449,10 @@ export default function FormationDetailClient({
           {/* ── VIDEO PLAYER (content_type === video) ── */}
           {showVideoOnPage && (
             <SalesVideoSection
-              videoUrl={formation.video_url}
+              videoUrl={videoUrl}
               videoType={videoType}
-              canWatchFull={canWatchFull}
               thumbnailUrl={formation.thumbnail_url}
               typeColor={typeColor}
-              previewEnded={previewEnded}
-              setPreviewEnded={setPreviewEnded}
               paying={paying}
               ctaLabel={ctaLabel}
               onCTA={handleCTA}
@@ -665,6 +665,7 @@ export default function FormationDetailClient({
         onOpenReviewModal={() => setShowModal(true)}
         contentType={contentType}
         formation={formation}
+        videoUrl={videoUrl}
       />
 
       {/* ══ COACH PRESENTATION : fais connaissance ══ */}
