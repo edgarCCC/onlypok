@@ -34,8 +34,10 @@ type Proof = {
 export default function AdminValidationsPage() {
   const supabase = useMemo(() => createClient(), [])
   const [proofs, setProofs] = useState<Proof[]>([])
-  const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<'pending' | 'approved' | 'rejected'>('pending')
+  /* Filtre dont la liste est affichée : tant qu'il diffère du filtre choisi, on charge. */
+  const [loadedFilter, setLoadedFilter] = useState<typeof filter | null>(null)
+  const loading = loadedFilter !== filter
   const [processing, setProcessing] = useState<string | null>(null)
   const [rejectionDraft, setRejectionDraft] = useState<Record<string, string>>({})
   const [expanded, setExpanded] = useState<string | null>(null)
@@ -53,10 +55,9 @@ export default function AdminValidationsPage() {
 
   useEffect(() => {
     if (!isAdmin) return
-    setLoading(true)
     fetch(`/api/admin/proofs?status=${filter}`)
       .then(r => r.json())
-      .then(d => { setProofs(d.proofs ?? []); setLoading(false) })
+      .then(d => { setProofs(d.proofs ?? []); setLoadedFilter(filter) })
   }, [filter, isAdmin])
 
   const act = async (proofId: string, status: 'approved' | 'rejected') => {

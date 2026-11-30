@@ -12,6 +12,8 @@ export default function VideoComments({ formationId, coachId, videoUrl }: { form
   const [text, setText]           = useState('')
   const [sending, setSending]     = useState(false)
   const [loadError, setLoadError] = useState(false)
+  /* Heure de référence pour « il y a Nj », figée au montage pour garder le rendu pur. */
+  const [now] = useState(() => Date.now())
 
   const load = async () => {
     setLoadError(false)
@@ -30,6 +32,7 @@ export default function VideoComments({ formationId, coachId, videoUrl }: { form
     setComments(data.map((c: any) => ({ ...c, student: { username: profileMap[c.student_id] ?? null } })))
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement réseau : load() remet loadError à false avant la requête
   useEffect(() => { load() }, [formationId, videoUrl])
 
   const submit = async () => {
@@ -96,9 +99,9 @@ export default function VideoComments({ formationId, coachId, videoUrl }: { form
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
                   <span style={{ fontSize: 13, fontWeight: 600, color: CREAM }}>{c.student?.username ?? 'Élève'}</span>
                   <span style={{ fontSize: 11, color: SILVER }}>
-                    {Math.floor((Date.now() - new Date(c.created_at).getTime()) / 86400000) === 0
+                    {Math.max(0, Math.floor((now - new Date(c.created_at).getTime()) / 86400000)) === 0
                       ? "aujourd'hui"
-                      : `il y a ${Math.floor((Date.now() - new Date(c.created_at).getTime()) / 86400000)}j`}
+                      : `il y a ${Math.max(0, Math.floor((now - new Date(c.created_at).getTime()) / 86400000))}j`}
                   </span>
                 </div>
                 <p style={{ fontSize: 14, color: 'var(--text-2)', lineHeight: 1.7, margin: 0 }}>{c.content}</p>

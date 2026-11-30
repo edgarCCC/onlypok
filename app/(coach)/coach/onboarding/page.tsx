@@ -103,7 +103,7 @@ export default function OnboardingPage() {
       console.error('[coach/onboarding] offre de coaching non créée :', written.error.message)
     }
     localStorage.removeItem(stepKey(user.id))
-    window.location.href = written.error ? '/coach/formations/new?type=coaching' : '/coach/dashboard'
+    window.location.assign(written.error ? '/coach/formations/new?type=coaching' : '/coach/dashboard')
   }
 
   const saveAndQuit = async () => {

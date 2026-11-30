@@ -188,6 +188,21 @@ function StatusBadge({ status }: { status: string }) {
   )
 }
 
+const Card = ({ children, accent = false }: { children: React.ReactNode; accent?: boolean }) => (
+  <div style={{ background: 'color-mix(in srgb, var(--brand) 2%, transparent)', border: `1px solid rgba(232,228,220,${accent ? '0.12' : '0.07'})`, borderRadius: 14, padding: '16px 20px', transition: 'border-color 0.15s' }}
+    onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = 'color-mix(in srgb, var(--brand) 14%, transparent)'}
+    onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = `rgba(232,228,220,${accent ? '0.12' : '0.07'})`}
+  >{children}</div>
+)
+
+const SectionLabel = ({ text, color, count }: { text: string; color: string; count: number }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
+    <span style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '0.12em' }}>{text}</span>
+    <div style={{ flex: 1, height: 1, background: `color-mix(in srgb, ${color} 13%, transparent)` }} />
+    <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{count}</span>
+  </div>
+)
+
 function Dashboard() {
   const router   = useRouter()
   const params   = useSearchParams()
@@ -379,21 +394,6 @@ function Dashboard() {
   const returned    = bookings.filter(b => !!CLOSED_LABEL[b.status])
   const pastAll     = [...pastSched, ...completed, ...returned].sort((a, b) =>
     (b.scheduled_at ?? '').localeCompare(a.scheduled_at ?? '')
-  )
-
-  const Card = ({ children, accent = false }: { children: React.ReactNode; accent?: boolean }) => (
-    <div style={{ background: 'color-mix(in srgb, var(--brand) 2%, transparent)', border: `1px solid rgba(232,228,220,${accent ? '0.12' : '0.07'})`, borderRadius: 14, padding: '16px 20px', transition: 'border-color 0.15s' }}
-      onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = 'color-mix(in srgb, var(--brand) 14%, transparent)'}
-      onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = `rgba(232,228,220,${accent ? '0.12' : '0.07'})`}
-    >{children}</div>
-  )
-
-  const SectionLabel = ({ text, color, count }: { text: string; color: string; count: number }) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-      <span style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '0.12em' }}>{text}</span>
-      <div style={{ flex: 1, height: 1, background: `color-mix(in srgb, ${color} 13%, transparent)` }} />
-      <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{count}</span>
-    </div>
   )
 
   return (

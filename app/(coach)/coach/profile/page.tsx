@@ -1,7 +1,7 @@
 'use client'
 // Profil du coach : ce que voit l'élève, ce qui manque, puis chaque partie du profil dans sa section. Tout s'enregistre tout seul.
 import Link from 'next/link'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Check, Circle, ExternalLink, Lock } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { fetchOwnProfile } from '@/lib/own-profile'
@@ -59,7 +59,7 @@ export default function CoachProfilePage() {
 
   /* L'enregistrement lit toujours les dernières valeurs, et jamais deux écritures à la fois. */
   const latest = useRef({ form, payment })
-  latest.current = { form, payment }
+  useLayoutEffect(() => { latest.current = { form, payment } })
   const loaded = useRef(false)
   const skipNext = useRef(true)
   const writing = useRef(false)
@@ -121,7 +121,7 @@ export default function CoachProfilePage() {
     setSaveState('saved')
   }
   const saveRef = useRef(save)
-  saveRef.current = save
+  useLayoutEffect(() => { saveRef.current = save })
 
   /* Chaque modification repousse l'enregistrement d'un instant. Le chargement initial ne compte pas. */
   useEffect(() => {

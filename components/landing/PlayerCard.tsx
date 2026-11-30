@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useEffect } from 'react'
+import { useRef, useEffect, useLayoutEffect } from 'react'
 import type { CSSProperties } from 'react'
 import s from './PlayerCard.module.css'
 import {
@@ -91,7 +91,7 @@ export default function PlayerCard({ data, fx }: Props) {
   const portraitRef = useRef<HTMLDivElement>(null)
   const ptRef = useRef({ x: 0.5, y: 0.5, active: false })
   const tiltRef = useRef(fx.tilt)
-  tiltRef.current = fx.tilt
+  useLayoutEffect(() => { tiltRef.current = fx.tilt })
 
   useEffect(() => {
     let raf: number

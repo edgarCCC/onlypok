@@ -100,6 +100,15 @@ function NewFormationInner() {
 
   const markDirty = useCallback(() => setIsDirty(true), [])
 
+  // Coaching offer
+  const [coachingMode, setCoachingMode] = useState<'auto' | 'manual' | null>('manual')
+  const [hourlyRate,   setHourlyRate]   = useState('80')
+  const [packages,     setPackages]     = useState<Pkg[]>([
+    { id: '1', name: 'Starter',     sessions: 1,  price: '80',  desc: "1 session d'1h pour démarrer" },
+    { id: '2', name: 'Progression', sessions: 5,  price: '350', desc: '5 sessions pour progresser vite' },
+    { id: '3', name: 'Elite',       sessions: 10, price: '600', desc: '10 sessions — engagement total' },
+  ])
+
   // Pre-fill coaching offer from profile
   useEffect(() => {
     if (!user) return
@@ -114,15 +123,6 @@ function NewFormationInner() {
   }, [user, supabase])
 
   const [highlights, setHighlights] = useState<string[]>([])
-
-  // Coaching offer
-  const [coachingMode, setCoachingMode] = useState<'auto' | 'manual' | null>('manual')
-  const [hourlyRate,   setHourlyRate]   = useState('80')
-  const [packages,     setPackages]     = useState<Pkg[]>([
-    { id: '1', name: 'Starter',     sessions: 1,  price: '80',  desc: "1 session d'1h pour démarrer" },
-    { id: '2', name: 'Progression', sessions: 5,  price: '350', desc: '5 sessions pour progresser vite' },
-    { id: '3', name: 'Elite',       sessions: 10, price: '600', desc: '10 sessions — engagement total' },
-  ])
 
   // Photos complémentaires (coaching only)
   const [galleryFiles,    setGalleryFiles]    = useState<{ file: File; preview: string }[]>([])
@@ -699,7 +699,7 @@ function NewFormationInner() {
               </button>
               <button type="button" disabled={!canSubmit || loading} onClick={handlePublish}
                 style={{ flex: 2, padding: '13px', borderRadius: 10, border: 'none', background: activeTab.color, color: 'var(--on-brand)', fontSize: 14, fontWeight: 800, cursor: (!canSubmit || loading) ? 'not-allowed' : 'pointer', opacity: (!canSubmit || loading) ? 0.4 : 1, boxShadow: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
-                {loading ? <><Loader2 size={14} style={{ animation: 'spin 0.7s linear infinite' }} /> Publication…</> : `Publier la ${activeTab.label.toLowerCase()} →`}
+                {loading ? <><Loader2 size={14} style={{ animation: 'spin 0.7s linear infinite' }} /> Publication…</> : `Publier ${activeTab.id === 'coaching' ? 'le' : 'la'} ${activeTab.label.toLowerCase()} →`}
               </button>
             </div>
           </form>

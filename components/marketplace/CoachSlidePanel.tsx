@@ -17,6 +17,7 @@ export default function CoachSlidePanel({ coach, onClose }: { coach: any; onClos
      de <main> (z-index:1) pour passer au-dessus du header fixe (z-index:100). */
   const [mounted, setMounted] = useState(false)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- le portail vise document.body, absent au rendu serveur : on attend le montage client
     setMounted(true)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)

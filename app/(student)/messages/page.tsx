@@ -208,14 +208,13 @@ export default function StudentMessagesPage() {
     setPageLoading(false)
   }, [user, supabase])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement réseau : les setState suivent un await
   useEffect(() => { if (user) loadData() }, [user, loadData])
 
-  /* ── Auto-select première conversation ── */
-  useEffect(() => {
-    if (!activeCoachId && conversations.length > 0) {
-      setActiveCoach(conversations[0].coach.id)
-    }
-  }, [conversations, activeCoachId])
+  /* ── Auto-select première conversation : ajusté au rendu ── */
+  if (!activeCoachId && conversations.length > 0) {
+    setActiveCoach(conversations[0].coach.id)
+  }
 
   /* ── Charge thread ── */
   const loadThread = useCallback(async (coachId: string) => {
@@ -240,6 +239,7 @@ export default function StudentMessagesPage() {
     }
   }, [user, supabase])
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement réseau : threadLoading passe à true avant la requête
   useEffect(() => { if (activeCoachId) loadThread(activeCoachId) }, [activeCoachId, loadThread])
 
   /* ── Realtime ── */

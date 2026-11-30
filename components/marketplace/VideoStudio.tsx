@@ -40,6 +40,7 @@ export default function VideoStudio({ video, onClose }: { video: { url: string; 
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'est lisible qu'après l'hydratation, et la clé suit la vidéo
       setNotes(localStorage.getItem(noteKey) ?? '')
       setSynthCount(parseInt(localStorage.getItem(synthKey) ?? '0', 10))
     }

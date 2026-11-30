@@ -104,6 +104,7 @@ function VideoNotes({ formationId, currentLesson, typeColor, collapsed, setColla
 
   useEffect(() => {
     const key = `onlypok_notes_${formationId}_${currentLesson?.id ?? 'general'}`
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'est lisible qu'après l'hydratation, et la clé suit la leçon
     setNotes(localStorage.getItem(key) ?? '')
     setSaved(true)
   }, [formationId, currentLesson?.id])
@@ -303,6 +304,7 @@ function LearnInner() {
   useEffect(() => {
     if (!id) return
     const key = `onlypok_notes_${id}_${currentLesson?.id ?? 'general'}`
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'est lisible qu'après l'hydratation, et la clé suit la leçon
     setNotes(localStorage.getItem(key) ?? '')
     setNotesSaved(true)
   }, [id, currentLesson?.id])

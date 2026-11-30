@@ -1,6 +1,6 @@
 'use client'
 // Les blocs de formulaire que partagent l'inscription du coach et sa page Profil.
-import { useId, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Plus, Trash2, Upload } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
@@ -231,7 +231,7 @@ export function ProofsField({ supabase, userId, proofs, onChange, detailed = fal
   const input = useRef<HTMLInputElement>(null)
   const target = useRef('stats')
   const latest = useRef(proofs)
-  latest.current = proofs
+  useLayoutEffect(() => { latest.current = proofs })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState('')
   const groups = groupProofs(proofs)

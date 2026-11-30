@@ -85,7 +85,7 @@ export default function FormationDetailClient({
   const [reviewRatings, setReviewRatings] = useState<Record<string, number>>({})
   const [reviewComment, setReviewComment] = useState('')
   const [submitting, setSubmitting]       = useState(false)
-  const [userHasReview, setUserHasReview] = useState(initialUserHasReview)
+  const [userHasReviewFlag, setUserHasReview] = useState(initialUserHasReview)
   const [reviewError, setReviewError]     = useState<string | null>(null)
 
   /* payment */
@@ -97,7 +97,10 @@ export default function FormationDetailClient({
 
   /* native slot picker */
   const [calSlots,    setCalSlots]    = useState<Date[]>([])
-  const [calLoading,  setCalLoading]  = useState(false)
+  /* Coach dont les créneaux sont chargés : tant qu'il diffère du coach affiché (offre de coaching), on charge. */
+  const [calLoadedFor, setCalLoadedFor] = useState<string | null>(null)
+  const calCoachId = (initialFormation?.content_type ?? 'formation') === 'coaching' ? initialFormation?.coach?.id ?? null : null
+  const calLoading = !!calCoachId && calLoadedFor !== calCoachId
   const today = new Date()
   const [calYear,  setCalYear]  = useState(today.getFullYear())
   const [calMonth, setCalMonth] = useState(today.getMonth())
@@ -148,14 +151,18 @@ export default function FormationDetailClient({
   useEffect(() => {
     const coachId = initialFormation?.coach?.id
     if (!coachId || (initialFormation?.content_type ?? 'formation') !== 'coaching') return
-    setCalLoading(true)
     const load = async () => {
-      const [{ data: avails }, bookedTs] = await Promise.all([
-        supabase.from('availabilities').select('day_of_week, slot').eq('coach_id', coachId).eq('booked', false),
-        fetchTakenSlots(coachId),
-      ])
-      setCalSlots(generateSlots(avails ?? [], bookedTs))
-      setCalLoading(false)
+      try {
+        const [{ data: avails }, bookedTs] = await Promise.all([
+          supabase.from('availabilities').select('day_of_week, slot').eq('coach_id', coachId).eq('booked', false),
+          fetchTakenSlots(coachId),
+        ])
+        setCalSlots(generateSlots(avails ?? [], bookedTs))
+      } catch (e) {
+        console.error('[formation] créneaux du coach', e)
+      } finally {
+        setCalLoadedFor(coachId)
+      }
     }
     load()
   }, [initialFormation?.coach?.id, initialFormation?.content_type, supabase])
@@ -174,12 +181,8 @@ export default function FormationDetailClient({
       .then(({ count }: { count: number | null }) => setPendingCount(count ?? 0))
   }, [user, initialFormation?.coach?.id, initialFormation?.content_type, supabase])
 
-  /* ─── update userHasReview when auth user becomes available ── */
-  useEffect(() => {
-    if (user && reviews.length > 0) {
-      setUserHasReview(reviews.some((rv: any) => rv.student_id === user.id))
-    }
-  }, [user, reviews])
+  /* ─── userHasReview : recalculé depuis les avis dès que l'utilisateur est connu ── */
+  const userHasReview = userHasReviewFlag || (!!user && reviews.some((rv: any) => rv.student_id === user.id))
 
   /* ─── submit review ────────────────────────────────────────────────────── */
   const submitReview = async () => {

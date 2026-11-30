@@ -396,6 +396,7 @@ export default function TrackPage() {
       const raw = localStorage.getItem(STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw) as ParsedHand[]
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage n'est lisible qu'après l'hydratation
         setHands(Array.isArray(parsed) ? parsed : [])
       }
     } catch { /* ignore */ }

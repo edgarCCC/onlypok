@@ -314,24 +314,24 @@ function CoachMessagesInner() {
 
   /* ── Initial load ───────────────────────────────────── */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement réseau : les setState suivent un await
     if (user) loadConversations()
   }, [user, loadConversations])
 
-  /* ── Auto-select première conversation (si aucun student_id en param) ── */
-  useEffect(() => {
-    if (!activeStudentId && conversations.length > 0) {
-      setActiveStudent(conversations[0].student.id)
-    }
-  }, [conversations]) // eslint-disable-line react-hooks/exhaustive-deps
+  /* ── Auto-select première conversation (si aucun student_id en param) : ajusté au rendu ── */
+  if (!activeStudentId && conversations.length > 0) {
+    setActiveStudent(conversations[0].student.id)
+  }
 
   /* ── Charge le thread quand activeStudent change ────── */
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- chargement réseau : threadLoading passe à true avant la requête
     if (activeStudentId) loadThread(activeStudentId)
   }, [activeStudentId, loadThread])
 
-  /* ── Charge la note quand activeStudent change ──────── */
+  /* ── Charge la note quand activeStudent change (l'id ne redevient jamais null, la note vaut déjà '') ── */
   useEffect(() => {
-    if (!activeStudentId) { setNote(''); return }
+    if (!activeStudentId) return
     fetch(`/api/coach/student-notes?student_id=${activeStudentId}`)
       .then(r => r.ok ? r.json() : { content: '' })
       .then(d => { setNote(d.content ?? ''); setNoteSaved('idle') })

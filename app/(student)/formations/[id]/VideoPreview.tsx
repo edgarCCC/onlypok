@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { useEffect, useId, useLayoutEffect, useState, useRef, useCallback } from 'react'
 import Image from 'next/image'
 import { Lock, Share2, MessageSquare } from 'lucide-react'
 import { CREAM, SILVER } from './shared'
@@ -59,9 +59,9 @@ export default function VideoPreview({ url, type, color, onEnded }: {
   const nativeRef    = useRef<HTMLVideoElement>(null)
   const nativeMaxRef = useRef(0)           // furthest position watched in native video
   const ytPlayerRef  = useRef<any>(null)
-  const ytDivId      = useRef(`yt-prev-${Math.random().toString(36).slice(2)}`)
+  const ytDivId      = `yt-prev-${useId()}`
   const onEndedRef   = useRef(onEnded)
-  onEndedRef.current = onEnded
+  useLayoutEffect(() => { onEndedRef.current = onEnded })
 
   /* ── timer controls ── */
   const startTimer = useCallback(() => {
@@ -98,8 +98,8 @@ export default function VideoPreview({ url, type, color, onEnded }: {
     let seekPoller: ReturnType<typeof setInterval>
 
     const buildPlayer = () => {
-      if (!document.getElementById(ytDivId.current)) return
-      ytPlayerRef.current = new (window as any).YT.Player(ytDivId.current, {
+      if (!document.getElementById(ytDivId)) return
+      ytPlayerRef.current = new (window as any).YT.Player(ytDivId, {
         videoId: ytId,
         playerVars: { modestbranding: 1, rel: 0, fs: 1 },
         events: {
@@ -141,7 +141,7 @@ export default function VideoPreview({ url, type, color, onEnded }: {
       if (seekPoller) clearInterval(seekPoller)
       if (ytPlayerRef.current) { try { ytPlayerRef.current.destroy() } catch {} ; ytPlayerRef.current = null }
     }
-  }, [url, type, startTimer, pauseTimer])
+  }, [url, type, startTimer, pauseTimer, ytDivId])
 
   /* ── Vimeo postMessage ── */
   useEffect(() => {
@@ -199,7 +199,7 @@ export default function VideoPreview({ url, type, color, onEnded }: {
     } else {
       player = (
         <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0, borderRadius: 12, overflow: 'hidden' }}>
-          <div id={ytDivId.current} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+          <div id={ytDivId} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
         </div>
       )
     }

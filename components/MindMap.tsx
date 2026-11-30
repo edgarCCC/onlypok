@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useMemo } from 'react'
 
 /* ─── Palette per branch index ─── */
 const PALETTE = [
@@ -83,16 +83,15 @@ function layout(node: MNode, x: number, cy: number, parentIdx: number | null, ac
 
 /* ─── Renderer ─── */
 export default function MindMap({ markdown }: { markdown: string }) {
-  const [placed, setPlaced] = useState<PNode[]>([])
-  const [vb, setVb] = useState('0 0 800 500')
-
-  useEffect(() => {
+  /* Mise en page calculée au rendu, mémorisée par contenu. */
+  const { placed, vb } = useMemo(() => {
+    const empty = { placed: [] as PNode[], vb: '0 0 800 500' }
     const tree = parseMd(markdown)
-    if (!tree) return
+    if (!tree) return empty
 
     const acc: PNode[] = []
     layout(tree, 0, 0, null, acc)
-    if (!acc.length) return
+    if (!acc.length) return empty
 
     const pad = 24
     const minX = Math.min(...acc.map(n => n.x)) - pad
@@ -100,8 +99,10 @@ export default function MindMap({ markdown }: { markdown: string }) {
     const maxX = Math.max(...acc.map(n => n.x + n.w)) + pad
     const maxY = Math.max(...acc.map(n => n.y + n.h)) + pad
 
-    setPlaced(acc.map(n => ({ ...n, x: n.x - minX, y: n.y - minY })))
-    setVb(`0 0 ${maxX - minX} ${maxY - minY}`)
+    return {
+      placed: acc.map(n => ({ ...n, x: n.x - minX, y: n.y - minY })),
+      vb: `0 0 ${maxX - minX} ${maxY - minY}`,
+    }
   }, [markdown])
 
   return (
