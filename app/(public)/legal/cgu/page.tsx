@@ -59,7 +59,7 @@ export default function CguPage() {
         réservées via le calendrier du Coach. Certains Coachs valident les demandes manuellement
         (« sur dossier »). Le prix, le paiement par <strong>Stripe</strong>, le droit de rétractation, les
         annulations et les remboursements relèvent des conditions générales de vente (
-        <Link href="/legal/cgv">/legal/cgv</Link>, à venir).
+        <Link href="/legal/cgv">/legal/cgv</Link>).
       </p>
 
       <h2>4. Conditions applicables aux Coachs</h2>
@@ -77,7 +77,7 @@ export default function CguPage() {
         <li>
           <strong>Reversements</strong> : les gains des Coachs sont reversés sur les coordonnées bancaires
           renseignées dans le profil coach, selon les modalités précisées dans les conditions générales de
-          vente (<Link href="/legal/cgv">/legal/cgv</Link>, à venir). Le Coach est responsable de
+          vente (<Link href="/legal/cgv">/legal/cgv</Link>). Le Coach est responsable de
           l&apos;exactitude de ses coordonnées bancaires.
         </li>
       </ul>

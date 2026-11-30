@@ -5,6 +5,7 @@ import Link from 'next/link'
 const LINKS = [
   { label: 'Mentions légales', href: '/legal/mentions-legales' },
   { label: 'CGU', href: '/legal/cgu' },
+  { label: 'CGV', href: '/legal/cgv' },
   { label: 'Confidentialité', href: '/legal/confidentialite' },
   { label: 'Cookies', href: '/legal/cookies' },
   { label: 'Conditions coach', href: '/legal/conditions-coach' },
