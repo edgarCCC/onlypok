@@ -30,12 +30,71 @@
 
 /* ── L'outil : déroulé du coup, matrice, panneau de décision ─────────────── */
 .lp-tool { width: 100%; max-width: 1040px; min-width: 0; overflow: clip; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-card); box-shadow: 0 10px 0 -3px var(--accent), 0 20px 0 -6px color-mix(in srgb, var(--accent) 45%, var(--bg)), 0 30px 40px -22px rgb(0 0 0 / .7); scroll-margin-top: 80px; }
-/* Le vrai drill du trainer dans le cadre de l'outil, sans la range (Edgar, 08/11) : une seule colonne centrée, le fond de la page du trainer pour que le tapis se détache comme là-bas.
-   Double classe : l'ancien cadre de l'outil passe en grille à deux colonnes dès 640 px, et la règle du trainer réserve la colonne de la range dès 1100 px. */
-.lp-tool.lp-trainer { --tr-pad: var(--space-4); display: block; max-width: 688px; background: var(--bg); }
+/* Le vrai drill du trainer dans le cadre de l'outil, sans la range (Edgar, 08/11), le fond de la page du trainer pour que le tapis se détache comme là-bas.
+   Double classe : l'ancien cadre de l'outil passe en grille à deux colonnes dès 640 px, et la règle du trainer réserve la colonne de la range dès 1100 px.
+   Le module est un conteneur : sa disposition suit sa propre largeur. */
+.lp-tool.lp-trainer { --tr-pad: var(--space-4); display: block; max-width: 1040px; background: var(--bg); container: lp-trainer / inline-size; }
 .lp-tool.lp-trainer .tr-main { grid-template-columns: minmax(0, 1fr); padding: var(--space-4); }
 .lp-tool.lp-trainer .tr-summary { padding: var(--space-8) var(--tr-pad); }
 @media (min-width: 768px) { .lp-tool.lp-trainer { --tr-pad: var(--space-6); } .lp-tool.lp-trainer .tr-main { padding: var(--space-6); } }
+/* Les raccourcis clavier ne répondent ici qu'une fois le focus dans l'outil : on ne les annonce pas, et les quatre touches de la première main tiennent sur une ligne. */
+.lp-tool.lp-trainer .tr-key kbd { display: none; }
+/* Sur téléphone, le module garde la même hauteur d'une main à l'autre, sinon « Main suivante » se déplace sous le doigt :
+   la phrase du coup passe sous le titre sur toute la largeur, avec ses deux lignes réservées, et les touches réservent leurs deux rangées. */
+@media (max-width: 519px) {
+  .lp-tool.lp-trainer .tr-spot-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-4); }
+  .lp-tool.lp-trainer .tr-spot-head > div { display: contents; }
+  .lp-tool.lp-trainer .tr-spot-title { grid-area: 1 / 1; }
+  .lp-tool.lp-trainer .tr-score { grid-area: 1 / 2; }
+  .lp-tool.lp-trainer .tr-spot-sub { grid-area: 2 / 1 / auto / -1; min-height: 2lh; }
+  .lp-tool.lp-trainer .tr-keys { min-height: calc(2 * var(--tr-key-h) + var(--space-2)); align-content: start; }
+  /* Le seul spot à cinq touches tient lui aussi sur deux rangées. */
+  .lp-tool.lp-trainer .tr-keys:has(.tr-key:nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Le verdict réserve ses deux lignes : à côté du bouton, la réponse en prend souvent deux. */
+  .lp-tool.lp-trainer .tr-verdict { min-height: 68px; }
+}
+/* Petit téléphone (389 px et moins) : rien ne doit changer de hauteur d'une main à l'autre.
+   - Le titre rétrécit d'un cran : « Small blind 100 bb » (192 px) passait sur deux lignes entre 360 et 374 px et ne tenait qu'à 4 px près à 375 px.
+   - La réponse passe au-dessus du bouton : à côté, « Accepté » suivi de la réponse la plus longue (« A2s : Raise 2,5 bb ou Tightifie. ») prenait trois lignes à 360 px. */
+@media (max-width: 389px) {
+  .lp-tool.lp-trainer .tr-spot-title { font-size: 1.25rem; }
+  .lp-tool.lp-trainer .tr-verdict { flex-direction: column; align-items: stretch; justify-content: center; gap: var(--space-2); min-height: 112px; }
+  .lp-tool.lp-trainer .tr-verdict .ui-btn { align-self: flex-end; }
+}
+/* Très petit écran (359 px et moins) : le compteur de réponses justes s'efface (le bilan le donne à la fin). */
+@media (max-width: 359px) {
+  .lp-tool.lp-trainer .tr-score > div:last-child { display: none; }
+}
+/* Module large (820 px et plus) : un rectangle, comme l'outil d'avant le 08/11. La décision à gauche (où tu es, tes options, le verdict), la scène à droite (le déroulé, la table).
+   Edgar, 15/11 : « moins carré mais plus en rectangle, mets les options sur le côté gauche comme il y avait sur une version précédente ».
+   Chaque zone de gauche réserve sa hauteur (deux lignes de phrase, quatre touches, le verdict à deux lignes) : le module garde la même taille d'une main à l'autre et « Main suivante » reste au même endroit. */
+@container lp-trainer (min-width: 820px) {
+  .lp-tool.lp-trainer .tr-spot {
+    display: grid;
+    grid-template-columns: minmax(260px, 32%) minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: "head stage" "keys stage" "verdict stage";
+    gap: var(--space-4) var(--space-6);
+  }
+  /* Le compteur passe au-dessus du titre, sur une ligne : la colonne est trop étroite pour les deux côte à côte. */
+  .lp-tool.lp-trainer .tr-spot-head { grid-area: head; flex-direction: column; justify-content: flex-start; gap: var(--space-2); }
+  .lp-tool.lp-trainer .tr-score { order: -1; gap: var(--space-4); text-align: left; }
+  .lp-tool.lp-trainer .tr-score > div { display: flex; align-items: baseline; gap: 6px; }
+  .lp-tool.lp-trainer .tr-score dd { font-size: var(--text-label); }
+  .lp-tool.lp-trainer .tr-spot-title { font-size: 1.625rem; }
+  .lp-tool.lp-trainer .tr-spot-sub { min-height: 2lh; }
+  /* Les options en colonne, une par ligne, de la plus prudente à la plus agressive. Le seul spot à cinq touches passe sur deux colonnes et tient dans la même hauteur. */
+  .lp-tool.lp-trainer .tr-keys { --tr-key-h: 40px; grid-area: keys; grid-template-columns: minmax(0, 1fr); gap: 6px; min-height: calc(4 * var(--tr-key-h) + 3 * 6px); align-content: start; }
+  .lp-tool.lp-trainer .tr-keys:has(.tr-key:nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Le verdict sous les options : la réponse au-dessus, « Main suivante » dessous, à droite. Hauteur réservée pour deux lignes et un bouton au doigt. */
+  .lp-tool.lp-trainer .tr-verdict { grid-area: verdict; align-self: start; flex-direction: column; align-items: stretch; justify-content: center; gap: var(--space-2); min-height: 112px; }
+  .lp-tool.lp-trainer .tr-verdict .ui-btn { align-self: flex-end; }
+  /* La scène : le déroulé en haut, la table au centre de la place qui reste. Un filet la sépare de la décision. */
+  .lp-tool.lp-trainer .tr-stage { grid-area: stage; display: grid; grid-template-rows: auto minmax(0, 1fr); align-items: center; min-width: 0; padding-left: var(--space-6); border-left: 1px solid var(--border); container-type: inline-size; }
+  .lp-tool.lp-trainer .tr-table { width: 100%; margin: var(--space-6) 0 var(--space-8); }
+  /* Au doigt (tablette à l'horizontale), les touches gardent 44 px. */
+  @media (pointer: coarse) { .lp-tool.lp-trainer .tr-keys { --tr-key-h: 44px; } }
+}
 .lp-tool-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); padding: var(--space-3); border-bottom: 1px solid var(--border); }
 .lp-tool-meta { display: flex; gap: var(--space-3); color: var(--text-3); font-size: var(--text-label); }
 .lp-tool-count { color: var(--text); font-weight: 600; }
@@ -87,6 +146,10 @@
 .lp-verdict b { font-weight: 600; color: var(--text); }
 .lp-verdict b.v-in { color: var(--gain); }
 .lp-verdict b.v-out { color: var(--error); }
+/* Devine l'équité : la note en étiquette pleine, verte ou rouge, comme le verdict du trainer (Edgar, 12/11 : « plus marqué »). */
+.lp-eg-verdict b.v-in, .lp-eg-verdict b.v-out { display: inline-block; margin-right: var(--space-1); padding: 2px var(--space-2); border-radius: 999px; color: var(--ink); font-weight: 700; line-height: 1.4; }
+.lp-eg-verdict b.v-in { background: var(--right); }
+.lp-eg-verdict b.v-out { background: var(--wrong); }
 .lp-split { position: relative; display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .lp-split-hint { position: absolute; inset: 0; display: flex; align-items: center; color: var(--text-3); font-size: var(--text-label); transition: opacity 120ms ease; }
 .lp-split-bar, .lp-split-legend { opacity: 0; transition: opacity 160ms ease 120ms; }

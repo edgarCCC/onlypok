@@ -56,7 +56,7 @@ export function PillarIndex() {
 export default function Pillars() {
   return (
     <>
-      <Pillar id="entrainer" kicker="S’entraîner" lead="Va plus loin que l’ouverture." rest="Équité, spots expliqués, ranges sur mesure. Gratuit avec ton compte." href={LANDING_ROUTES.trainer} cta="Ouvrir le trainer">
+      <Pillar id="entrainer" kicker="S’entraîner" lead="Va plus loin que l’open." rest="Équité, spots expliqués, ranges sur mesure. Gratuit avec ton compte." href={LANDING_ROUTES.trainer} cta="Ouvrir le trainer">
         <Tile title="Devine l’équité, puis vérifie" span={8} tone="forest"><EquityGuess /></Tile>
         <div className="lp-stack lp-span-4">
           <Tile title="Teste-toi sur des mains" span={12} tone="taupe"><QuizFragment /></Tile>

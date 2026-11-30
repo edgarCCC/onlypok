@@ -83,7 +83,7 @@ export default function KitSurfaces() {
           <Figure label="Contenus, deux colonnes dès 768 px" tokens="List columns={2} · eyebrow + Badge new (un par liste) · meta .num" column>
             <List columns={2} aria-label="Contenus récents">
               <ListRow href="/formations/1" eyebrow={<><span className="t-caps">Formation · Cash</span><Badge variant="new">Nouveau</Badge></>} title="Les fondamentaux du cash game 6-max" meta={<span className="num">Lea_Rivers · 7 modules · 49 €</span>} />
-              <ListRow href="/formations/2" eyebrow={<span className="t-caps">Vidéo · Heads-Up</span>} title="Heads-up : ranges d’ouverture et sizing" meta={<span className="num">RangeWizard · 38 min · 19 €</span>} />
+              <ListRow href="/formations/2" eyebrow={<span className="t-caps">Vidéo · Heads-Up</span>} title="Heads-up : ranges d’open et sizing" meta={<span className="num">RangeWizard · 38 min · 19 €</span>} />
               <ListRow href="/formations/3" eyebrow={<span className="t-caps">Formation · MTT</span>} title="MTT : jouer les tables finales" meta={<span className="num">TiltZero · 9 modules · 89 €</span>} />
               <ListRow href="/formations/4" eyebrow={<span className="t-caps">Formation · Cash</span>} title="Débuter le poker en ligne" meta={<span className="num">Lea_Rivers · 4 modules · Gratuit</span>} />
             </List>

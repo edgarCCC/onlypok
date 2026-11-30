@@ -62,7 +62,7 @@ function RangeSplit({ range, revealed }: { range: OpeningRange; revealed: boolea
         <i className="ou" style={{ flexBasis: `${split.out}%` }} />
       </div>
       <dl className="lp-split-legend num" aria-hidden={revealed ? undefined : 'true'}>
-        <div><dt>Ouvrir</dt><dd>{split.in} %</dd></div>
+        <div><dt>Open</dt><dd>{split.in} %</dd></div>
         {split.allin > 0 && <div><dt>Tapis</dt><dd>{split.allin} %</dd></div>}
         {split.border > 0 && <div><dt>Frontière</dt><dd>{split.border} %</dd></div>}
         <div><dt>Passer</dt><dd>{split.out} %</dd></div>

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { EQUITY_DEALS } from '../../components/landing/v2/equity-deals'
+import { DEFAULT_ROUND, EQUITY_DEALS, EQUITY_ROUND, pickRound } from '../../components/landing/v2/equity-deals'
+import { seeded } from '../../components/trainer/scenario'
 import { bestHand, calcEquity, cid, gradeEquity, parseCard, type Card } from '../../lib/equity'
 
 /* Les équités de la landing sont précalculées : on les revérifie avec le moteur du trainer.
@@ -51,6 +52,22 @@ test.describe('Donnes d’équité de la landing', () => {
       for (const card of cards) expect(cid(parseCard(card))).toBe(card)
     })
   }
+
+  test('une série tire quatre donnes différentes : préflop, flop, turn, flop', () => {
+    const random = seeded(4)
+    for (let i = 0; i < 200; i++) {
+      const round = pickRound(random)
+      expect(round.map((deal) => deal.board.length)).toEqual([0, 3, 4, 3])
+      expect(new Set(round).size).toBe(EQUITY_ROUND)
+    }
+    expect(DEFAULT_ROUND.map((deal) => deal.board.length)).toEqual([0, 3, 4, 3])
+  })
+
+  test('d’une visite à l’autre, la série change', () => {
+    const random = seeded(9)
+    const firsts = new Set(Array.from({ length: 60 }, () => pickRound(random).map((deal) => deal.hero.join('')).join(' ')))
+    expect(firsts.size).toBeGreaterThan(30)
+  })
 
   test('la note suit le barème du quiz d’équité', () => {
     expect(gradeEquity(3).label).toBe('Parfait')

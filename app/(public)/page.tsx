@@ -1,10 +1,9 @@
 import type { Metadata } from 'next'
 import LandingPage from '@/components/landing/v2/LandingPage'
-import { scenarioOfDay } from '@/components/trainer/scenario'
 import { getShowcase } from '@/lib/showcase'
 
-/* Landing publique (D4). Composant serveur : quatre requêtes anonymes (lib/showcase.ts), une main du jour
-   déterministe (date UTC) pour le trainer du hero, des données déjà prêtes passées aux sections. Un visiteur connecté est redirigé
+/* Landing publique (D4). Composant serveur : quatre requêtes anonymes (lib/showcase.ts), des données déjà prêtes
+   passées aux sections. Les mains du trainer et les donnes d'équité se tirent dans le navigateur, à chaque visite. Un visiteur connecté est redirigé
    par proxy.ts vers son espace (sauf ?preview=1). Aucun cookie n'est lu : la page est statique, régénérée
    toutes les 5 minutes, ce qui suffit pour un seuil. */
 export const revalidate = 300
@@ -23,7 +22,6 @@ export const metadata: Metadata = {
 export default async function HomePage() {
   const now = new Date()
   const showcase = await getShowcase(now)
-  const firstSpot = scenarioOfDay(now)
 
-  return <LandingPage showcase={showcase} firstSpot={firstSpot} year={now.getUTCFullYear()} />
+  return <LandingPage showcase={showcase} year={now.getUTCFullYear()} />
 }

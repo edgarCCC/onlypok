@@ -60,6 +60,10 @@
   /* Sens : un gain en citron, une perte et une erreur en corail */
   --gain: #C8F031;
   --error: #FF8A7A;
+  /* Verdict d'un exercice : vert quand c'est juste, rouge quand c'est faux (Edgar, 12/11 : « plus marqué »).
+     Le citron reste la marque et l'action « relancer » : le vert s'en écarte franchement. Sur la base : 10,8:1 et 6,3:1 ; le texte posé dessus est noir (--ink). */
+  --right: #3DDC84;
+  --wrong: #FF5C50;
   /* Rouge des cartes : --card-red sur une face claire (4,8:1), --suit-red pour une couleur posée sur le fond sombre (6,9:1) */
   --card-red: #CC2E22;
   --suit-red: #FF6B60;

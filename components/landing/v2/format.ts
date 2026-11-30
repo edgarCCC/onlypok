@@ -2,6 +2,8 @@
 
 const NARROW_NBSP = ' '
 const numberFormat = new Intl.NumberFormat('fr-FR')
+const centsFormat = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+const money = (amount: number): string => (Number.isInteger(amount) ? numberFormat : centsFormat).format(amount)
 
 export function formatInt(value: number): string {
   return numberFormat.format(value)
@@ -14,13 +16,13 @@ export function plural(count: number, singular: string, pluralForm: string = `${
 
 /** Prix d'un contenu : « Gratuit » à 0, sinon « 9 999 € ». */
 export function eur(amount: number): string {
-  return amount === 0 ? 'Gratuit' : `${numberFormat.format(amount)}${NARROW_NBSP}€`
+  return amount === 0 ? 'Gratuit' : `${money(amount)}${NARROW_NBSP}€`
 }
 
 /** Tarif horaire d'un coach : rien s'il n'est pas renseigné, « Gratuit » à 0, sinon « 75 €/h ». */
 export function hourlyRate(rate: number | null): string | null {
   if (rate === null) return null
-  return rate === 0 ? 'Gratuit' : `${numberFormat.format(rate)}${NARROW_NBSP}€/h`
+  return rate === 0 ? 'Gratuit' : `${money(rate)}${NARROW_NBSP}€/h`
 }
 
 /** Années d'expérience : « moins d’un an d’exp. » sous 1, sinon « 6 ans d’exp. ». */

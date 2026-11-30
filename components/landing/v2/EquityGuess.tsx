@@ -1,13 +1,14 @@
 'use client'
-// S'entraîner : le quiz d'équité du trainer, jouable sans compte. Mêmes boutons d'ajustement, même barème, quatre donnes fixes (même rendu serveur et navigateur).
-import { useState } from 'react'
+// S'entraîner : le quiz d'équité du trainer, jouable sans compte. Mêmes boutons d'ajustement, même barème.
+// Quatre donnes par série, tirées dans une réserve à chaque visite et à chaque « Rejouer ». Le tirage a lieu dans le navigateur, après le premier rendu, identique à celui du serveur.
+import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import Button from '@/components/ui/Button'
 import { cx } from '@/lib/cx'
 import { EQUITY_GUESS_STEPS, SUIT_SYMS, cardName, gradeEquity, parseCard, rc } from '@/lib/equity'
 import { displayRank } from '@/lib/ranges/drill'
 import { LANDING_ROUTES } from '@/lib/routes'
-import { EQUITY_DEALS } from './equity-deals'
+import { DEFAULT_ROUND, pickRound } from './equity-deals'
 
 const START_GUESS = 50
 const BOARD_SLOTS = [0, 1, 2, 3, 4]
@@ -37,12 +38,16 @@ function Hand({ label, cards }: { label: string; cards: string[] }) {
 }
 
 export default function EquityGuess() {
+  const [deals, setDeals] = useState(DEFAULT_ROUND)
   const [index, setIndex] = useState(0)
   const [guess, setGuess] = useState(START_GUESS)
   const [revealed, setRevealed] = useState(false)
 
-  const deal = EQUITY_DEALS[index]
-  const isLast = index === EQUITY_DEALS.length - 1
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- le hasard n'existe que dans le navigateur
+  useEffect(() => { setDeals(pickRound()) }, [])
+
+  const deal = deals[index]
+  const isLast = index === deals.length - 1
   const grade = gradeEquity(Math.abs(guess - deal.equity))
 
   /* L'action change de nature à l'écran : le focus la suit, pour qu'un joueur au clavier ne reparte pas du haut de la page. */
@@ -93,13 +98,13 @@ export default function EquityGuess() {
               ))}
             </div>
             <p className={cx('lp-verdict lp-eg-verdict', revealed && 'is-visible')} aria-live="polite">
-              {revealed && <><b className={grade.good ? 'v-in' : 'v-out'}>{grade.label}.</b> Tu avais dit {guess}{' '}%. {deal.lesson}</>}
+              {revealed && <><b className={grade.good ? 'v-in' : 'v-out'}>{grade.label}</b> Tu avais dit {guess}{' '}%. {deal.lesson}</>}
             </p>
           </div>
           {revealed && isLast ? (
             <div className="lp-tool-foot">
               <Button id={ACTION_ID} href={LANDING_ROUTES.trainerEquity}>Créer mon compte pour continuer<span aria-hidden="true"> →</span></Button>
-              <Button variant="link" onClick={() => goTo(0)}>Rejouer</Button>
+              <Button variant="link" onClick={() => { setDeals(pickRound()); goTo(0) }}>Rejouer</Button>
             </div>
           ) : (
             <Button id={ACTION_ID} className="lp-eg-action" onClick={revealed ? () => goTo(index + 1) : reveal}>

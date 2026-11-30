@@ -1,5 +1,4 @@
 // Hero centré : une phrase en deux tons, un seul bouton plein, puis le vrai trainer plutôt qu'une illustration : on joue une main avant de lire la suite.
-import type { Scenario } from '@/components/trainer/scenario'
 import Button from '@/components/ui/Button'
 import { LANDING_ROUTES } from '@/lib/routes'
 import HeroTrainer from './HeroTrainer'
@@ -7,11 +6,9 @@ import HeroTrainer from './HeroTrainer'
 interface HeroProps {
   /** Au-dessus du seuil de contenus : « Voir les formations » ; sinon « Voir le trainer », qui descend à sa section : le trainer demande un compte (D2, Q2). */
   showFormationsLink: boolean
-  /** Main du jour, tirée par le serveur : le premier spot est identique avant et après l'hydratation. */
-  firstSpot: Scenario
 }
 
-export default function Hero({ showFormationsLink, firstSpot }: HeroProps) {
+export default function Hero({ showFormationsLink }: HeroProps) {
   return (
     <section className="lp-hero" aria-labelledby="hero-title">
       <div className="ui-wrap lp-hero-grid">
@@ -31,7 +28,7 @@ export default function Hero({ showFormationsLink, firstSpot }: HeroProps) {
             <li>Paiement sécurisé par Stripe</li>
           </ul>
         </div>
-        <HeroTrainer firstSpot={firstSpot} />
+        <HeroTrainer />
       </div>
     </section>
   )

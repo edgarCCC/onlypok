@@ -5,6 +5,7 @@ import { LANDING_ROUTES } from '@/lib/routes'
 import type { ShowcaseCoach, ShowcaseContent } from '@/lib/showcase'
 import { eur, experience, hourlyRate, plural } from './format'
 import { Avatar, Thumb } from './Media'
+import { coachingPrice, publicPrice } from '@/lib/fees'
 
 const MAX_VARIANTS = 3
 
@@ -12,7 +13,7 @@ const MAX_VARIANTS = 3
 export function CoachRow({ coach }: { coach: ShowcaseCoach }) {
   const name = coach.username ?? 'Coach'
   const meta = [coach.formationCount > 0 ? plural(coach.formationCount, 'formation') : null, experience(coach.yearsExperience)].filter(Boolean)
-  const rate = hourlyRate(coach.hourlyRate)
+  const rate = hourlyRate(coach.hourlyRate === null ? null : coachingPrice(coach.hourlyRate)) // prix payé par l'élève, frais compris
   const variants = coach.variants.slice(0, MAX_VARIANTS)
   return (
     <ListRow
@@ -38,7 +39,7 @@ export function ContentRow({ content }: { content: ShowcaseContent }) {
       eyebrow={<><span className="t-caps">{content.variant ? `${kind} · ${content.variant}` : kind}</span>{content.isNew ? <Badge variant="new">Nouveau</Badge> : null}</>}
       title={content.title}
       meta={<span className="num">{meta.join(' · ')}</span>}
-      trailing={<span className="num">{eur(content.price)}</span>}
+      trailing={<span className="num">{eur(publicPrice(content.contentType, content.price))}</span>}
     />
   )
 }

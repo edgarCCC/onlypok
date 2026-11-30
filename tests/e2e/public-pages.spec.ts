@@ -1,4 +1,15 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+
+/** Ouvre la landing et fige l'horloge une fois le trainer du hero prêt et ses spots chargés.
+    Sans cela, une réponse exacte enchaîne seule sur la main suivante au bout de 1,4 s et le test perd sa main (install() seul laisse le temps couler). */
+async function ouvrirHero(page: Page) {
+  await page.clock.install()
+  await page.goto('/', { waitUntil: 'networkidle' })
+  const outil = page.locator('#exercice')
+  await expect(outil.locator('.tr-main:not(.is-pending) .tr-table')).toBeVisible()
+  await page.clock.pauseAt(new Date(Date.now() + 60_000))
+  return outil
+}
 
 test.describe('Pages publiques', () => {
   test('landing affiche le hero et la navbar', async ({ page }) => {
@@ -26,8 +37,9 @@ test.describe('Pages publiques', () => {
     await guess.getByRole('button', { name: 'Moins 5 points' }).click()
     await expect(value).toHaveText('45 %')
     await guess.getByRole('button', { name: 'Vérifier' }).click()
-    await expect(value).toHaveText('46,2 %')
-    await expect(guess).toContainText('Parfait.')
+    // La donne est tirée à chaque visite : l'équité affichée change, sa forme et la note restent.
+    await expect(value).toHaveText(/^\d{1,2},\d\s%$/)
+    await expect(guess.locator('.lp-eg-verdict b')).toHaveText(/^(Parfait|Bon|Proche|Raté)$/)
     await expect(guess).toContainText('Tu avais dit 45 %.')
     await guess.getByRole('button', { name: 'Main suivante' }).click()
     await expect(value).toHaveText('50 %')
@@ -41,20 +53,30 @@ test.describe('Pages publiques', () => {
   })
 
   test('landing : jouer une main du trainer sans compte, sans la range', async ({ page }) => {
-    await page.clock.install()
-    await page.goto('/')
-    const outil = page.locator('#exercice')
+    const outil = await ouvrirHero(page)
     await expect(outil.locator('.tr-table')).toBeVisible()
     await expect(outil.locator('.tr-mx')).toHaveCount(0)
     await outil.getByRole('button', { name: /^Fold/ }).click()
     await expect(outil.locator('.tr-verdict')).toContainText(/Juste|Faux/)
-    await expect(outil.locator('.tr-key.is-correct')).toHaveCount(1)
+    // Vert sur ce qu'il fallait jouer ; rouge sur la touche choisie seulement si elle est fausse.
+    await expect(outil.locator('.tr-key.is-right').first()).toBeVisible()
+    const faux = await outil.locator('.tr-verdict.is-wrong').count()
+    await expect(outil.locator('.tr-key.is-wrong')).toHaveCount(faux)
+  })
+
+  test('landing : d’une visite à l’autre, la première main du trainer change', async ({ page }) => {
+    const mains = new Set<string>()
+    for (let visite = 0; visite < 4; visite++) {
+      await page.goto('/')
+      const outil = page.locator('#exercice .tr-main:not(.is-pending)')
+      await expect(outil.locator('.tr-table')).toBeVisible()
+      mains.add(`${await outil.locator('.tr-spot-title').textContent()} ${(await outil.locator('.tr-card').allTextContents()).join(' ')}`)
+    }
+    expect(mains.size).toBeGreaterThan(1)
   })
 
   test('landing : Espace fait toujours défiler la page après une réponse', async ({ page }) => {
-    await page.clock.install()
-    await page.goto('/')
-    const outil = page.locator('#exercice')
+    const outil = await ouvrirHero(page)
     await outil.getByRole('button', { name: /^Fold/ }).click()
     await expect(outil.locator('.tr-verdict')).toContainText(/Juste|Faux/)
     await page.locator('h1').click()
@@ -65,15 +87,45 @@ test.describe('Pages publiques', () => {
   })
 
   test('landing : cinq mains, puis la suite demande un compte', async ({ page }) => {
-    await page.clock.install()
-    await page.goto('/')
-    const outil = page.locator('#exercice')
+    const outil = await ouvrirHero(page)
     for (let main = 1; main <= 5; main++) {
       await outil.getByRole('button', { name: /^Fold/ }).click()
       await outil.getByRole('button', { name: main < 5 ? 'Main suivante' : 'Voir le résultat' }).click()
     }
     await expect(outil.getByRole('link', { name: /Créer mon compte pour continuer/ })).toHaveAttribute('href', '/trainer/ranges')
     await expect(outil.getByRole('button', { name: 'Réglages' })).toHaveCount(0)
+    // Le bilan dit quoi faire de son score : sans-faute salué, sinon OnlyPok est là pour ça.
+    await expect(outil.locator('.tr-pitch-title')).toHaveText(/^(Sans faute\.|Il te reste des choses à apprendre\.)$/)
+  })
+
+  test('landing : chaque série joue une ouverture, puis au moins un 3-bet et une réponse à une ouverture', async ({ page }) => {
+    const outil = await ouvrirHero(page)
+    const situations: string[] = []
+    for (let main = 1; main <= 5; main++) {
+      await expect(outil.locator('.tr-score dd').first()).toHaveText(`${main}/5`)
+      situations.push((await outil.locator('.tr-spot').getAttribute('data-kind')) ?? '')
+      await outil.getByRole('button', { name: /^Fold/ }).click()
+      await outil.getByRole('button', { name: main < 5 ? 'Main suivante' : 'Voir le résultat' }).click()
+    }
+    expect(situations[0]).toBe('open')
+    expect(situations).toContain('vs3bet')
+    expect(situations).toContain('vsOpen')
+  })
+
+  test('landing : au clavier, le focus suit les mains jusqu’au bilan, puis « Rejouer » relance une série', async ({ page }) => {
+    const outil = await ouvrirHero(page)
+    for (let main = 1; main <= 5; main++) {
+      await outil.getByRole('button', { name: /^Fold/ }).press('Enter')
+      await outil.getByRole('button', { name: main < 5 ? 'Main suivante' : 'Voir le résultat' }).press('Enter')
+      if (main < 5) await expect(outil.locator('.tr-keys button').first()).toBeFocused()
+    }
+    // Le bilan reprend le focus : la touche Tab mène droit à la suite.
+    await expect(outil.locator('.tr-summary')).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(outil.getByRole('link', { name: /Créer mon compte pour continuer/ })).toBeFocused()
+    await outil.getByRole('button', { name: 'Rejouer' }).press('Enter')
+    await expect(outil.locator('.tr-score dd').first()).toHaveText('1/5')
+    await expect(outil.locator('.tr-keys button').first()).toBeFocused()
   })
 
   test('landing : les outils du trainer ne répètent pas la grille de l’exercice', async ({ page }) => {
