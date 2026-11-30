@@ -58,7 +58,13 @@ export default function CguPage() {
         <li>Le Coach certifie l&apos;exactitude des informations et justificatifs fournis lors de son inscription (résultats, identité, statut professionnel).</li>
         <li>Le Coach est un <strong>prestataire indépendant</strong> : il est seul responsable de ses obligations fiscales et sociales et de la qualité de ses contenus.</li>
         <li>Le Coach conserve la propriété intellectuelle de ses contenus et concède à OnlyPok une licence de diffusion sur la plateforme.</li>
-        <li><strong>Commission</strong> : OnlyPok prélève une commission de <strong>8 %</strong> sur chaque vente (formation ou coaching), frais de paiement inclus.</li>
+        <li>
+          <strong>Frais de service</strong> : pour le coaching, OnlyPok ajoute des frais de service de{' '}
+          <strong>8 %</strong> au tarif fixé par le Coach. Ces frais sont payés par l&apos;Élève et compris dans
+          le prix affiché ; le Coach perçoit l&apos;intégralité de son tarif. Pour les formations et les vidéos,
+          OnlyPok prélève une commission de <strong>15 %</strong> sur le prix de vente, déduite du montant reversé
+          au Coach. Les frais de paiement sont à la charge d&apos;OnlyPok.
+        </li>
         <li>
           <strong>Reversements</strong> : les gains des Coachs sont reversés <strong>par virement
           bancaire, une fois par mois</strong>, sur les coordonnées renseignées dans le profil coach, dès

@@ -18,7 +18,7 @@ function getFrom(): string {
 
 type EmailType =
   | 'coach_new_booking' | 'student_booking_accepted' | 'student_booking_declined'
-  | 'coach_slot_proposed' | 'student_slot_proposed' | 'coach_proof_reviewed' | 'admin_alert'
+  | 'coach_slot_proposed' | 'student_slot_proposed' | 'coach_proof_reviewed' | 'admin_alert' | 'session_reminder'
 
 let resendClient: Resend | null = null
 function getResend(type: EmailType): Resend | null {
@@ -83,6 +83,8 @@ function esc(value: string | null | undefined): string {
 }
 
 /* ── Shared HTML shell ────────────────────────────────────── */
+/* Palette Citron, version claire pour la lecture dans une boîte mail : fond #F4F6EE, carte blanche, texte #11140A,
+   texte secondaire #2B2F26 et #5F6357, citron #C8F031 pour le bouton et le point du logo, mousse #58691B pour les montants. */
 function shell(body: string) {
   return `<!DOCTYPE html>
 <html lang="fr">
@@ -91,12 +93,12 @@ function shell(body: string) {
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #EEEDE1; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #15261C; }
-    a { color: #1F3D2B; }
+    body { background: #F4F6EE; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #11140A; }
+    a { color: #2B2F26; }
   </style>
 </head>
-<body style="background:#EEEDE1; padding: 0;">
-  <table width="100%" cellpadding="0" cellspacing="0" style="background:#EEEDE1; padding: 40px 16px;">
+<body style="background:#F4F6EE; padding: 0;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#F4F6EE; padding: 40px 16px;">
     <tr><td align="center">
       <table width="100%" style="max-width:560px;">
 
@@ -104,21 +106,21 @@ function shell(body: string) {
         <tr><td style="padding-bottom:28px;">
           <table cellpadding="0" cellspacing="0">
             <tr>
-              <td style="width:8px;height:8px;border-radius:2px;background:#8355F3;"></td>
-              <td style="padding-left:10px;font-size:14px;font-weight:700;letter-spacing:0.18em;color:#15261C;">ONLYPOK</td>
+              <td style="width:8px;height:8px;border-radius:2px;background:#C8F031;border:1px solid #11140A;"></td>
+              <td style="padding-left:10px;font-size:14px;font-weight:700;letter-spacing:0.18em;color:#11140A;">ONLYPOK</td>
             </tr>
           </table>
         </td></tr>
 
         <!-- Card -->
-        <tr><td style="background:#F8F8F1;border:1px solid rgba(21,38,28,0.09);border-radius:16px;padding:32px 32px 28px;">
+        <tr><td style="background:#FFFFFF;border:1px solid rgba(17,20,10,0.09);border-radius:16px;padding:32px 32px 28px;">
           ${body}
         </td></tr>
 
         <!-- Footer -->
-        <tr><td style="padding-top:24px;text-align:center;font-size:11px;color:#555A4E;line-height:1.6;">
+        <tr><td style="padding-top:24px;text-align:center;font-size:11px;color:#5F6357;line-height:1.6;">
           OnlyPok — la plateforme des coachs poker<br/>
-          <a href="${getAppUrl()}" style="color:#555A4E;text-decoration:none;">${esc(getAppUrl().replace(/^https?:\/\//, ''))}</a>
+          <a href="${getAppUrl()}" style="color:#5F6357;text-decoration:none;">${esc(getAppUrl().replace(/^https?:\/\//, ''))}</a>
         </td></tr>
 
       </table>
@@ -135,7 +137,7 @@ function pill(text: string, color: string, bg: string) {
 
 /* ── CTA button ───────────────────────────────────────────── */
 function cta(text: string, href: string) {
-  return `<a href="${href}" style="display:inline-block;margin-top:22px;padding:12px 24px;border-radius:10px;background:#1F3D2B;color:#EEEDE1;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:0.02em;">${text}</a>`
+  return `<a href="${href}" style="display:inline-block;margin-top:22px;padding:12px 24px;border-radius:10px;background:#C8F031;color:#11140A;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:0.02em;">${text}</a>`
 }
 
 /* ─────────────────────────────────────────────────────────── */
@@ -156,35 +158,35 @@ export async function sendCoachNewBookingEmail({
   const appUrl = getAppUrl()
 
   const html = shell(`
-    <p style="font-size:12px;color:#555A4E;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Nouvelle réservation</p>
+    <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Nouvelle réservation</p>
 
-    <h1 style="font-size:22px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
       ${esc(studentUsername)} veut un coaching
     </h1>
 
-    <p style="font-size:14px;color:#1F3D2B;margin-bottom:24px;line-height:1.55;">
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:24px;line-height:1.55;">
       Un élève vient de réserver ton coaching. Tu as <strong style="color:#8A2E1C;">${COACH_APPROVAL_HOURS} heures</strong> pour accepter ou refuser la demande.
     </p>
 
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(21,38,28,0.03);border:1px solid rgba(21,38,28,0.07);border-radius:12px;padding:16px 18px;margin-bottom:8px;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:16px 18px;margin-bottom:8px;">
       <tr>
-        <td style="font-size:12px;color:#555A4E;padding-bottom:6px;">Formation</td>
-        <td align="right">${pill('Coaching', '#1F3D2B', 'rgba(21,38,28,0.12)')}</td>
+        <td style="font-size:12px;color:#5F6357;padding-bottom:6px;">Formation</td>
+        <td align="right">${pill('Coaching', '#2B2F26', 'rgba(17,20,10,0.12)')}</td>
       </tr>
       <tr>
-        <td colspan="2" style="font-size:15px;font-weight:700;color:#15261C;padding-bottom:12px;">${esc(formationTitle)}</td>
+        <td colspan="2" style="font-size:15px;font-weight:700;color:#11140A;padding-bottom:12px;">${esc(formationTitle)}</td>
       </tr>
       ${packLabel ? `<tr>
-        <td style="font-size:12px;color:#555A4E;">Pack</td>
-        <td align="right" style="font-size:13px;color:#1F3D2B;font-weight:600;">${esc(packLabel)}</td>
+        <td style="font-size:12px;color:#5F6357;">Pack</td>
+        <td align="right" style="font-size:13px;color:#2B2F26;font-weight:600;">${esc(packLabel)}</td>
       </tr>` : ''}
       ${price != null ? `<tr>
-        <td style="font-size:12px;color:#555A4E;padding-top:6px;">Montant retenu</td>
-        <td align="right" style="font-size:16px;font-weight:800;color:#1B5029;">${price}€</td>
+        <td style="font-size:12px;color:#5F6357;padding-top:6px;">Montant retenu</td>
+        <td align="right" style="font-size:16px;font-weight:800;color:#58691B;">${price}€</td>
       </tr>` : ''}
     </table>
 
-    <p style="font-size:12px;color:#555A4E;margin-bottom:0;margin-top:8px;">
+    <p style="font-size:12px;color:#5F6357;margin-bottom:0;margin-top:8px;">
       Le paiement est retenu sur le compte de l'élève. Il sera libéré après ton acceptation.
     </p>
 
@@ -220,22 +222,22 @@ export async function sendStudentBookingAcceptedEmail({
 
   const html = shell(`
     <div style="text-align:center;margin-bottom:24px;">
-      <div style="display:inline-flex;width:56px;height:56px;border-radius:50%;background:rgba(27,80,41,0.12);border:1px solid rgba(27,80,41,0.3);align-items:center;justify-content:center;margin-bottom:12px;">
+      <div style="display:inline-flex;width:56px;height:56px;border-radius:50%;background:rgba(88,105,27,0.12);border:1px solid rgba(88,105,27,0.3);align-items:center;justify-content:center;margin-bottom:12px;">
         <span style="font-size:24px;">✓</span>
       </div>
     </div>
 
-    <p style="font-size:12px;color:#555A4E;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:10px;text-align:center;">Coaching confirmé</p>
+    <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:10px;text-align:center;">Coaching confirmé</p>
 
-    <h1 style="font-size:22px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:10px;text-align:center;line-height:1.2;">
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:10px;text-align:center;line-height:1.2;">
       Ton coaching a été accepté&nbsp;!
     </h1>
 
-    <p style="font-size:14px;color:#1F3D2B;margin-bottom:24px;line-height:1.55;text-align:center;">
-      <strong style="color:#15261C;">${esc(coachUsername)}</strong> a accepté ta demande pour<br/>
-      <em style="color:#1F3D2B;">${esc(formationTitle)}</em>.<br/>
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:24px;line-height:1.55;text-align:center;">
+      <strong style="color:#11140A;">${esc(coachUsername)}</strong> a accepté ta demande pour<br/>
+      <em style="color:#2B2F26;">${esc(formationTitle)}</em>.<br/>
       ${session
-        ? `Séance confirmée le <strong style="color:#15261C;">${session.dateStr} à ${session.timeStr}</strong> (${EMAIL_TZ_LABEL}). Le lien de visio est dans ton planning.`
+        ? `Séance confirmée le <strong style="color:#11140A;">${session.dateStr} à ${session.timeStr}</strong> (${EMAIL_TZ_LABEL}). Le lien de visio est dans ton planning.`
         : 'Retrouve ta séance dans ton planning : lien de visio, ou choix du créneau s’il reste à planifier.'}
     </p>
 
@@ -243,7 +245,7 @@ export async function sendStudentBookingAcceptedEmail({
       ${cta(session ? 'Voir mon planning →' : 'Ouvrir mon planning →', `${appUrl}/schedule`)}
     </div>
 
-    <p style="font-size:11px;color:#555A4E;margin-top:20px;text-align:center;">
+    <p style="font-size:11px;color:#5F6357;margin-top:20px;text-align:center;">
       Référence réservation : ${bookingId.slice(0, 8).toUpperCase()}
     </p>
   `)
@@ -271,24 +273,24 @@ export async function sendStudentBookingDeclinedEmail({
   const appUrl = getAppUrl()
 
   const html = shell(`
-    <p style="font-size:12px;color:#555A4E;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Coaching refusé</p>
+    <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Coaching refusé</p>
 
-    <h1 style="font-size:22px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:10px;line-height:1.2;">
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:10px;line-height:1.2;">
       Ta demande n'a pas été acceptée
     </h1>
 
-    <p style="font-size:14px;color:#1F3D2B;margin-bottom:20px;line-height:1.55;">
-      <strong style="color:#15261C;">${esc(coachUsername)}</strong> n'a pas pu accepter ta demande de coaching pour
-      <em style="color:#1F3D2B;">${esc(formationTitle)}</em>.
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:20px;line-height:1.55;">
+      <strong style="color:#11140A;">${esc(coachUsername)}</strong> n'a pas pu accepter ta demande de coaching pour
+      <em style="color:#2B2F26;">${esc(formationTitle)}</em>.
     </p>
 
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(27,80,41,0.04);border:1px solid rgba(27,80,41,0.15);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(88,105,27,0.04);border:1px solid rgba(88,105,27,0.15);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
       <tr>
-        <td style="font-size:13px;color:#1F3D2B;">Ton remboursement</td>
-        <td align="right" style="font-size:13px;color:#1B5029;font-weight:700;">Automatique</td>
+        <td style="font-size:13px;color:#2B2F26;">Ton remboursement</td>
+        <td align="right" style="font-size:13px;color:#58691B;font-weight:700;">Automatique</td>
       </tr>
       <tr>
-        <td colspan="2" style="font-size:12px;color:#555A4E;padding-top:4px;">
+        <td colspan="2" style="font-size:12px;color:#5F6357;padding-top:4px;">
           Le montant sera crédité sur ton moyen de paiement sous 5 à 10 jours ouvrés.
         </td>
       </tr>
@@ -310,13 +312,13 @@ export async function sendStudentBookingDeclinedEmail({
 function meetingBlock(meetingUrl: string) {
   const href = esc(meetingUrl)
   return `
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(21,38,28,0.06);border:1px solid rgba(21,38,28,0.25);border-radius:12px;padding:14px 18px;margin-bottom:22px;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.06);border:1px solid rgba(17,20,10,0.25);border-radius:12px;padding:14px 18px;margin-bottom:22px;">
       <tr>
-        <td style="font-size:12px;color:#555A4E;padding-bottom:6px;">Lien de la session</td>
+        <td style="font-size:12px;color:#5F6357;padding-bottom:6px;">Lien de la session</td>
       </tr>
       <tr>
         <td>
-          <a href="${href}" style="font-size:14px;font-weight:700;color:#1F3D2B;text-decoration:none;word-break:break-all;">${href}</a>
+          <a href="${href}" style="font-size:14px;font-weight:700;color:#2B2F26;text-decoration:none;word-break:break-all;">${href}</a>
         </td>
       </tr>
     </table>`
@@ -345,30 +347,30 @@ export async function sendCoachSlotConfirmedEmail({
   const isPending = !meetingUrl
 
   const html = shell(`
-    <p style="font-size:12px;color:#555A4E;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">${isPending ? 'Créneau à valider' : 'Session planifiée'}</p>
+    <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">${isPending ? 'Créneau à valider' : 'Session planifiée'}</p>
 
-    <h1 style="font-size:22px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
       ${isPending ? 'Nouveau créneau proposé' : 'Nouveau créneau réservé'}
     </h1>
 
-    <p style="font-size:14px;color:#1F3D2B;margin-bottom:22px;line-height:1.55;">
-      <strong style="color:#15261C;">${esc(studentUsername)}</strong> ${isPending ? 'propose un créneau' : 'a sélectionné un créneau'} pour ton coaching <em style="color:#1F3D2B;">${esc(formationTitle)}</em>.
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:22px;line-height:1.55;">
+      <strong style="color:#11140A;">${esc(studentUsername)}</strong> ${isPending ? 'propose un créneau' : 'a sélectionné un créneau'} pour ton coaching <em style="color:#2B2F26;">${esc(formationTitle)}</em>.
       ${isPending ? `Tu as <strong style="color:#8A2E1C;">${COACH_APPROVAL_HOURS} heures</strong> pour accepter ou refuser la demande.` : ''}
     </p>
 
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(21,38,28,0.06);border:1px solid rgba(21,38,28,0.2);border-radius:12px;padding:16px 18px;margin-bottom:22px;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.06);border:1px solid rgba(17,20,10,0.2);border-radius:12px;padding:16px 18px;margin-bottom:22px;">
       <tr>
-        <td style="font-size:12px;color:#555A4E;padding-bottom:4px;">Date</td>
-        <td align="right" style="font-size:14px;font-weight:700;color:#15261C;">${dateStr}</td>
+        <td style="font-size:12px;color:#5F6357;padding-bottom:4px;">Date</td>
+        <td align="right" style="font-size:14px;font-weight:700;color:#11140A;">${dateStr}</td>
       </tr>
       <tr>
-        <td style="font-size:12px;color:#555A4E;">Heure (${EMAIL_TZ_LABEL})</td>
-        <td align="right" style="font-size:20px;font-weight:800;color:#1F3D2B;">${timeStr}</td>
+        <td style="font-size:12px;color:#5F6357;">Heure (${EMAIL_TZ_LABEL})</td>
+        <td align="right" style="font-size:20px;font-weight:800;color:#2B2F26;">${timeStr}</td>
       </tr>
     </table>
 
     ${isPending
-      ? `<p style="font-size:12px;color:#555A4E;margin-bottom:0;">
+      ? `<p style="font-size:12px;color:#5F6357;margin-bottom:0;">
            Le paiement de l'élève est retenu. Le lien de visio est créé quand tu acceptes ; en cas de refus, l'élève est remboursé.
          </p>
          ${cta('Accepter ou refuser →', `${appUrl}/coach/agenda?tab=validate`)}`
@@ -409,26 +411,26 @@ export async function sendStudentSlotConfirmedEmail({
 
   const html = shell(`
     <div style="text-align:center;margin-bottom:22px;">
-      <div style="display:inline-block;padding:10px 20px;border-radius:99px;background:${isPending ? 'rgba(138,46,28,0.12)' : 'rgba(21,38,28,0.12)'};border:1px solid ${isPending ? 'rgba(138,46,28,0.3)' : 'rgba(21,38,28,0.3)'};">
-        <span style="font-size:13px;font-weight:700;color:${isPending ? '#8A2E1C' : '#1F3D2B'};letter-spacing:0.04em;">${isPending ? 'DEMANDE ENVOYÉE' : 'SESSION CONFIRMÉE'}</span>
+      <div style="display:inline-block;padding:10px 20px;border-radius:99px;background:${isPending ? 'rgba(138,46,28,0.12)' : 'rgba(17,20,10,0.12)'};border:1px solid ${isPending ? 'rgba(138,46,28,0.3)' : 'rgba(17,20,10,0.3)'};">
+        <span style="font-size:13px;font-weight:700;color:${isPending ? '#8A2E1C' : '#2B2F26'};letter-spacing:0.04em;">${isPending ? 'DEMANDE ENVOYÉE' : 'SESSION CONFIRMÉE'}</span>
       </div>
     </div>
 
-    <h1 style="font-size:22px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;text-align:center;">
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;text-align:center;">
       ${isPending ? 'Ta demande de créneau est envoyée' : 'Ton créneau est réservé&nbsp;!'}
     </h1>
 
-    <p style="font-size:14px;color:#1F3D2B;margin-bottom:22px;line-height:1.55;text-align:center;">
-      Coaching <em style="color:#1F3D2B;">${esc(formationTitle)}</em> avec <strong style="color:#15261C;">${esc(coachUsername)}</strong>
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:22px;line-height:1.55;text-align:center;">
+      Coaching <em style="color:#2B2F26;">${esc(formationTitle)}</em> avec <strong style="color:#11140A;">${esc(coachUsername)}</strong>
       ${isPending ? `<br/>Le coach a <strong style="color:#8A2E1C;">${COACH_APPROVAL_HOURS} heures</strong> pour confirmer. Tu seras prévenu dès sa réponse ; en cas de refus, tu es remboursé.` : ''}
     </p>
 
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(21,38,28,0.06);border:1px solid rgba(21,38,28,0.2);border-radius:12px;padding:18px 20px;margin-bottom:22px;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.06);border:1px solid rgba(17,20,10,0.2);border-radius:12px;padding:18px 20px;margin-bottom:22px;">
       <tr>
-        <td colspan="2" style="font-size:24px;font-weight:800;color:#15261C;text-align:center;padding-bottom:6px;">${timeStr}</td>
+        <td colspan="2" style="font-size:24px;font-weight:800;color:#11140A;text-align:center;padding-bottom:6px;">${timeStr}</td>
       </tr>
       <tr>
-        <td colspan="2" style="font-size:13px;color:#1F3D2B;text-align:center;">${dateStr} · ${EMAIL_TZ_LABEL}</td>
+        <td colspan="2" style="font-size:13px;color:#2B2F26;text-align:center;">${dateStr} · ${EMAIL_TZ_LABEL}</td>
       </tr>
     </table>
 
@@ -450,6 +452,50 @@ export async function sendStudentSlotConfirmedEmail({
 }
 
 /* ─────────────────────────────────────────────────────────── */
+/* 5 bis. Rappel de séance, la veille, à l'élève et au coach    */
+/* ─────────────────────────────────────────────────────────── */
+export async function sendSessionReminderEmail({
+  recipientId, role, otherUsername, formationTitle, scheduledAt, meetingUrl,
+}: {
+  recipientId: string
+  /** Qui reçoit le rappel : le texte et le lien d'arrivée en dépendent. */
+  role: 'student' | 'coach'
+  otherUsername: string
+  formationTitle: string
+  scheduledAt: string
+  meetingUrl?: string | null
+}): Promise<boolean> {
+  const email = await getUserEmail(recipientId, 'session_reminder')
+  if (!email) return false
+
+  const appUrl = getAppUrl()
+  const { dateStr, timeStr } = formatSession(scheduledAt)
+  const planning = role === 'coach' ? `${appUrl}/coach/agenda?tab=upcoming` : `${appUrl}/schedule`
+
+  const html = shell(`
+    <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Rappel de séance</p>
+
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
+      ${role === 'coach' ? 'Tu coaches' : 'Ta séance est'} ${dateStr} à ${timeStr}
+    </h1>
+
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:22px;line-height:1.55;">
+      Coaching <em style="color:#2B2F26;">${esc(formationTitle)}</em> avec <strong style="color:#11140A;">${esc(otherUsername)}</strong>.
+      L'horaire est donné à l'${EMAIL_TZ_LABEL}.
+    </p>
+
+    ${meetingUrl ? meetingBlock(meetingUrl) : ''}
+
+    <div>
+      ${meetingUrl ? `${cta('Rejoindre la session →', esc(meetingUrl))}\n      &nbsp;&nbsp;` : ''}
+      ${cta(role === 'coach' ? 'Mon agenda →' : 'Mon planning →', planning)}
+    </div>
+  `)
+
+  return sendEmail('session_reminder', { to: email, subject: `Rappel : coaching ${dateStr} à ${timeStr} (${EMAIL_TZ_LABEL})`, html })
+}
+
+/* ─────────────────────────────────────────────────────────── */
 /* 6. Coach — preuve validée ou refusée par l'admin            */
 /* ─────────────────────────────────────────────────────────── */
 export async function sendCoachProofReviewedEmail({
@@ -467,27 +513,27 @@ export async function sendCoachProofReviewedEmail({
   const isApproved = status === 'approved'
 
   const html = shell(`
-    <p style="font-size:12px;color:#555A4E;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Vérification de preuve</p>
+    <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Vérification de preuve</p>
 
-    <h1 style="font-size:22px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
+    <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
       ${isApproved ? 'Ta preuve est validée' : 'Ta preuve a été refusée'}
     </h1>
 
-    <p style="font-size:14px;color:#1F3D2B;margin-bottom:24px;line-height:1.55;">
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:24px;line-height:1.55;">
       ${isApproved
         ? 'Notre équipe a vérifié ta preuve : elle est maintenant visible sur ton profil public et renforce ta crédibilité auprès des élèves.'
         : 'Notre équipe a examiné ta preuve mais n\'a pas pu la valider. Tu peux en soumettre une nouvelle depuis ton profil.'}
     </p>
 
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(21,38,28,0.03);border:1px solid rgba(21,38,28,0.07);border-radius:12px;padding:16px 18px;margin-bottom:8px;">
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:16px 18px;margin-bottom:8px;">
       <tr>
-        <td style="font-size:12px;color:#555A4E;padding-bottom:6px;">Catégorie</td>
+        <td style="font-size:12px;color:#5F6357;padding-bottom:6px;">Catégorie</td>
         <td align="right">${isApproved
-          ? pill('Validée', '#1B5029', 'rgba(27,80,41,0.12)')
+          ? pill('Validée', '#58691B', 'rgba(88,105,27,0.12)')
           : pill('Refusée', '#8A2E1C', 'rgba(138,46,28,0.12)')}</td>
       </tr>
       <tr>
-        <td colspan="2" style="font-size:15px;font-weight:700;color:#15261C;">${esc(categoryLabel)}</td>
+        <td colspan="2" style="font-size:15px;font-weight:700;color:#11140A;">${esc(categoryLabel)}</td>
       </tr>
       ${!isApproved && reason ? `<tr>
         <td colspan="2" style="font-size:13px;color:#8A2E1C;padding-top:12px;line-height:1.5;">Motif : ${esc(reason)}</td>
@@ -518,15 +564,15 @@ export async function sendAdminAlertEmail({ subject, details }: { subject: strin
 
   const rows = Object.entries(details)
     .map(([k, v]) => `<tr>
-      <td style="font-size:12px;color:#555A4E;padding:4px 12px 4px 0;vertical-align:top;">${esc(k)}</td>
-      <td style="font-size:13px;color:#15261C;font-family:monospace;word-break:break-all;">${esc(String(v ?? '—'))}</td>
+      <td style="font-size:12px;color:#5F6357;padding:4px 12px 4px 0;vertical-align:top;">${esc(k)}</td>
+      <td style="font-size:13px;color:#11140A;font-family:monospace;word-break:break-all;">${esc(String(v ?? '—'))}</td>
     </tr>`)
     .join('')
 
   const html = shell(`
     <p style="font-size:12px;color:#8A2E1C;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Alerte technique</p>
-    <h1 style="font-size:20px;font-weight:800;color:#15261C;letter-spacing:-0.4px;margin-bottom:16px;line-height:1.3;">${esc(subject)}</h1>
-    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(21,38,28,0.03);border:1px solid rgba(21,38,28,0.07);border-radius:12px;padding:16px 18px;">
+    <h1 style="font-size:20px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:16px;line-height:1.3;">${esc(subject)}</h1>
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:16px 18px;">
       ${rows}
     </table>
   `)

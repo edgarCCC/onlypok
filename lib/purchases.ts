@@ -1,6 +1,6 @@
 import type Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { COACHING_FEE_PCT } from '@/lib/constants'
+import { splitPayment } from '@/lib/fees'
 
 type PurchaseError = { message: string; code?: string } | null
 
@@ -47,14 +47,7 @@ export async function recordPurchaseFromSession(
 
   /* Garde : si Stripe ne fournit pas de montant (session edge-case), on
      n'écrit aucun montant — jamais d'écrasement d'un montant correct. */
-  const amounts = session.amount_total == null ? null : (() => {
-    const amountPaid     = Math.round(session.amount_total! / 100) // euros, brut Stripe
-    const platformFeePct = contentType === 'coaching' ? COACHING_FEE_PCT : 0
-    const netAmount      = platformFeePct > 0
-      ? Math.round(amountPaid / (1 + platformFeePct / 100)) // ce que touche le coach
-      : amountPaid
-    return { amount_paid: amountPaid, net_amount: netAmount, platform_fee_pct: platformFeePct }
-  })()
+  const amounts = session.amount_total == null ? null : splitPayment(contentType, session.amount_total / 100)
 
   /* 1. Ce paiement est-il déjà enregistré ? */
   const { data: existing, error: existingError } = await admin

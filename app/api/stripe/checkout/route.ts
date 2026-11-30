@@ -4,6 +4,7 @@ import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/sup
 import { validateSlot, supabaseSlotStore, SLOT_REJECTION_HTTP } from '@/lib/slots'
 import { int, object, optional, readJsonBody, string, uuid } from '@/lib/validate'
 import { resolveAppOrigin } from '@/lib/app-origin'
+import { chargeCents } from '@/lib/fees'
 
 /* Q11 — schéma du corps : UUID de formation, index de pack entier borné (l'index
    réel est ensuite contrôlé contre formation.coaching_packs → 400), créneau typé
@@ -67,10 +68,10 @@ export async function POST(req: NextRequest) {
         console.warn('[stripe/checkout] pack inconnu', { formation_id, pack_index, userId: user.id })
         return NextResponse.json({ error: 'Pack inconnu pour cette formation.', code: 'unknown_pack' }, { status: 400 })
       }
-      unitAmount = Math.round(pack.price * 100)
+      unitAmount = chargeCents(formation.content_type, pack.price)
       productName = `${formation.title} — ${pack.label ?? `Pack ${pack_index + 1}`}`
     } else {
-      unitAmount = Math.round(formation.price * 100)
+      unitAmount = chargeCents(formation.content_type, formation.price)
       productName = formation.title
     }
 
