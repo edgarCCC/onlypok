@@ -126,9 +126,7 @@
 .cp-none { padding: var(--space-6) 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); color: var(--text-2); }
 
 /* Versements */
-.cp-pay { display: grid; border-top: 1px solid var(--border); }
-.cp-pay > div { display: grid; grid-template-columns: minmax(0, 1fr); align-items: end; gap: var(--space-2) var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--border); }
-@media (min-width: 640px) { .cp-pay > div { grid-template-columns: minmax(0, 1fr) auto; } }
+.cp-hint { color: var(--text-3); font-size: var(--text-label); }
 
 /* Recadrage de la photo */
 .cp-crop-back { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: var(--space-4); background: rgb(0 0 0 / .72); }

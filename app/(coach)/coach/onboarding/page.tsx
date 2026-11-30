@@ -9,7 +9,7 @@ import {
   ONBOARDING_STEPS, coachingListing, firstOpenStep, formFromProfile, onboardingPayload, stepIssues,
   type CoachForm, type ProofRow,
 } from '../profile/coach-profile'
-import { AudienceFields, AvatarField, BillingFields, GameFields, ModeField, PackagesField, PitchFields, ProofsField, RateField, type SetField } from '../profile/parts'
+import { AudienceFields, AvatarField, BillingFields, PayoutNote, GameFields, ModeField, PackagesField, PitchFields, ProofsField, RateField, type SetField } from '../profile/parts'
 import '../profile/profile.css'
 
 const LAST = ONBOARDING_STEPS.length - 1
@@ -163,7 +163,12 @@ export default function OnboardingPage() {
               </div>
             </>
           )}
-          {current.key === 'billing' && <BillingFields form={form} set={set} />}
+          {current.key === 'billing' && (
+            <>
+              <PayoutNote ibanLater />
+              <BillingFields form={form} set={set} />
+            </>
+          )}
         </div>
       </main>
 

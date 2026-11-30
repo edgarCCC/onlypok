@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import { Plus, Trash2, Upload } from 'lucide-react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { COACHING_FEE_PCT } from '@/lib/constants'
+import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
 import NumberStepper from '@/components/ui/NumberStepper'
 import SelectInput from '@/components/ui/SelectInput'
 import AvatarCropModal from './AvatarCropModal'
@@ -324,6 +324,17 @@ export function ProofsField({ supabase, userId, proofs, onChange, detailed = fal
 }
 
 /* ─── Facturation ─── */
+/** Comment le coach est payé (virement manuel, X5). Les taux viennent de lib/constants. */
+export function PayoutNote({ ibanLater = false }: { ibanLater?: boolean }) {
+  return (
+    <p className="cp-lead">
+      Tu es payé par virement sur ton IBAN. Sur un coaching, l’élève paie {COACHING_FEE_PCT} % de frais en plus et tu touches ton tarif en entier.
+      Sur une formation ou une vidéo, OnlyPok retient {CONTENT_FEE_PCT} %. Tes versements apparaissent dans Revenus.
+      {ibanLater ? ' Tu ajouteras ton IBAN dans ton profil, rubrique Facturation.' : null}
+    </p>
+  )
+}
+
 export function BillingFields({ form, set }: FormProps) {
   const phoneId = useId()
   const countryId = useId()

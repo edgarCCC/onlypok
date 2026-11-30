@@ -11,7 +11,7 @@ import {
   VARIANTS, completion, formFromProfile, hourlyRateOf, profileChecks, profilePayload, reviewSummary, studentPrice,
   type CoachForm, type ProofRow,
 } from './coach-profile'
-import { AudienceFields, AvatarField, BillingFields, GameFields, ModeField, PitchFields, ProofsField, type SetField } from './parts'
+import { AudienceFields, AvatarField, BillingFields, PayoutNote, GameFields, ModeField, PitchFields, ProofsField, type SetField } from './parts'
 import './profile.css'
 
 const SAVE_DELAY = 1200
@@ -33,12 +33,9 @@ const SECTIONS = [
 
 interface PaymentInfo { iban: string; paypal_email: string; stripe_account: string; revolut_tag: string; payment_notes: string; preferred_payment: string | null }
 const EMPTY_PAYMENT: PaymentInfo = { iban: '', paypal_email: '', stripe_account: '', revolut_tag: '', payment_notes: '', preferred_payment: null }
-const PAYMENT_METHODS: readonly { id: string; field: keyof Omit<PaymentInfo, 'preferred_payment' | 'payment_notes'>; label: string; placeholder: string }[] = [
-  { id: 'iban', field: 'iban', label: 'IBAN, pour un virement', placeholder: 'FR76 0000 0000 0000 0000 0000 000' },
-  { id: 'paypal', field: 'paypal_email', label: 'PayPal', placeholder: 'toi@exemple.com' },
-  { id: 'stripe', field: 'stripe_account', label: 'Stripe', placeholder: 'Email de ton compte Stripe' },
-  { id: 'revolut', field: 'revolut_tag', label: 'Revolut', placeholder: '@tonpseudo' },
-]
+/* Versement par virement seulement (X5). PayPal, Stripe et Revolut ne s'affichent plus, mais leurs valeurs
+   et preferred_payment (lu par l'admin) repartent telles quelles à chaque enregistrement : rien n'est effacé. */
+const LEGACY_PAYMENT_FIELDS = ['paypal_email', 'stripe_account', 'revolut_tag'] as const
 
 interface ReviewRow { id: string; rating: number; comment?: string | null; created_at: string; coach_reply?: string | null; student?: { username?: string | null } | null }
 
@@ -282,26 +279,20 @@ export default function CoachProfilePage() {
         </div>
         <BillingFields form={form} set={set} />
         <div className="cp-group">
-          <span className="cp-label">Moyens de versement <span>· un seul suffit</span></span>
-          <div className="cp-pay">
-            {PAYMENT_METHODS.map((method) => {
-              const filled = payment[method.field].trim().length > 0
-              const preferred = payment.preferred_payment === method.id
-              return (
-                <div key={method.id}>
-                  <label className="ui-field">
-                    <span className="ui-field-label">{method.label}</span>
-                    <input className="ui-input" placeholder={method.placeholder} autoComplete="off" value={payment[method.field]} onChange={(event) => setPay(method.field, event.target.value)} />
-                  </label>
-                  <button type="button" className="cp-chip" aria-pressed={preferred} disabled={!filled && !preferred} onClick={() => setPay('preferred_payment', preferred ? null : method.id)}>{preferred ? 'Moyen préféré' : 'Préférer'}</button>
-                </div>
-              )
-            })}
-          </div>
+          <span className="cp-label">Versements</span>
+          <PayoutNote />
+          <label className="ui-field">
+            <span className="ui-field-label">IBAN</span>
+            <input className="ui-input" placeholder="FR76 0000 0000 0000 0000 0000 000" autoComplete="off" spellCheck={false} value={payment.iban} onChange={(event) => setPay('iban', event.target.value)} />
+          </label>
           <label className="ui-field">
             <span className="ui-field-label">Précisions pour le versement</span>
-            <input className="ui-input" placeholder="Virement de préférence, Wise accepté" value={payment.payment_notes} onChange={(event) => setPay('payment_notes', event.target.value)} />
+            <input className="ui-input" placeholder="Nom du titulaire, s’il diffère du tien" value={payment.payment_notes} onChange={(event) => setPay('payment_notes', event.target.value)} />
           </label>
+          <p className="cp-hint">
+            PayPal, Stripe et Revolut : bientôt.
+            {LEGACY_PAYMENT_FIELDS.some((field) => payment[field].trim()) ? ' Ce que tu y avais saisi reste enregistré.' : null}
+          </p>
         </div>
       </section>
     </div>
