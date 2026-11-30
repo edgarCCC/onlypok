@@ -1,36 +1,82 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OnlyPok
 
-## Getting Started
+Plateforme française de coaching, de formations et d'entraînement au poker (marketplace de coachs, trainer préflop, tracker de mains).
 
-First, run the development server:
+## Stack
+
+Next.js 16 (App Router, Turbopack), React 19, TypeScript, Tailwind 4, Supabase (base, auth, RLS), Stripe (paiements, Connect), Resend (emails), Daily (visio), Vercel (hébergement, cron). Tests : Playwright.
+
+> Cette version de Next.js a des changements incompatibles : lire `node_modules/next/dist/docs/` avant de coder (voir `AGENTS.md`).
+
+## Installation
+
+Node 24 (version utilisée par la CI).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm ci
+cp .env.example .env.local   # puis remplir les valeurs
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Toutes les variables sont décrites une par une dans `.env.example`. Ne jamais committer `.env.local`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts (`package.json`)
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Commande | Rôle |
+|---|---|
+| `npm run dev` | serveur de développement (Turbopack, 4 Go de mémoire) |
+| `npm run build` | build de production |
+| `npm run start` | serveur de production (après `build`) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` |
 
-## Learn More
+Les scripts de `scripts/*.mjs` (données de démonstration, génération des spots) se lancent avec `node scripts/<fichier>.mjs` ; les `seed-*` lisent `.env.local` et écrivent dans la base configurée : à n'utiliser que sur une base de test. [À VÉRIFIER] usage détaillé de chacun.
 
-To learn more about Next.js, take a look at the following resources:
+## Tests
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Tests unitaires (Playwright, sans serveur) :
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+E2E_BASE_URL=http://127.0.0.1:9 npx playwright test tests/e2e/tracker-engine.spec.ts --workers=1
+```
 
-## Deploy on Vercel
+Tests navigateur : sans `E2E_BASE_URL`, Playwright lance `next dev` lui-même (`playwright.config.ts`) :
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+npx playwright test <fichier> --workers=1
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+`E2E_BASE_URL` peut aussi pointer vers un serveur déjà lancé (ex. un build de production). Sur une machine chargée, ajouter `--timeout=150000`.
+
+## Migrations SQL
+
+Les fichiers sont dans `sql/`. Ils s'exécutent à la main dans le SQL Editor de Supabase, jamais avant que le code correspondant soit sur `main` et déployé (la base est partagée avec la production). L'ordre en cours est dans `.claude/finalisation/BACKLOG.md`, section 9.
+
+## Tâches planifiées
+
+- Rappels de séance : cron Vercel quotidien à 07:00 UTC, route `/api/cron/session-reminders` (`vercel.json`).
+- Expiration des demandes de coaching (48 h sans réponse, remboursement) : GitHub Actions toutes les heures, `.github/workflows/expire-requests.yml`, route `/api/cron/expire-requests`. Ne tourne que depuis `main`.
+- Secrets : `CRON_SECRET` (même valeur sur Vercel et dans les secrets GitHub) et `APP_URL` (secret GitHub, sans `/` final, ex. `https://onlypok.com`).
+
+## Webhook Stripe
+
+Endpoint : `/api/stripe/webhook`, avec son secret dans `STRIPE_WEBHOOK_SECRET`. Événements à cocher :
+
+- `checkout.session.completed`
+- `charge.refunded`
+- `charge.dispute.created`
+- `payment_intent.payment_failed`
+- `checkout.session.expired`
+
+En local : [À VÉRIFIER] relais via Stripe CLI (`stripe listen --forward-to localhost:3000/api/stripe/webhook`).
+
+## Déploiement
+
+Hébergé sur Vercel. Définir sur Vercel les variables de `.env.example` (au minimum celles marquées obligatoires, dont `CRON_SECRET`), puis déployer depuis `main`. Les cron Vercel viennent de `vercel.json`. [À VÉRIFIER] réglages du projet Vercel (branche de production, domaines).
+
+## Règles du projet
+
+- `AGENTS.md` : règles pour les agents et mise en garde sur Next.js.
+- `.claude/ORGANISATION.md` : organisation de l'équipe d'agents et répartition des tâches.
+- `CLAUDE.md` : instructions du projet pour Claude Code.
+- Tout est rédigé en français.
