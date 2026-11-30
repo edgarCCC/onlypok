@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
-import { sendAdminAlertEmail } from '@/lib/email'
+import { sendAdminAlertEmail, sendCoachSessionCancelledEmail, sendStudentRequestExpiredEmail, sendStudentSessionCancelledEmail } from '@/lib/email'
 import { isBookingRefunded, releaseDeclinedBookingPayment } from '@/lib/bookings'
 import { isPackExpired, packAnchorSessionId } from '@/lib/packs'
 import { CANCEL_FREE_HOURS, cancellationOutcome, coachCancelRollback, outcomeChangedMessage } from '@/lib/requests/cancel'
@@ -99,6 +99,9 @@ export async function POST(req: NextRequest) {
   if (booking.coach_id) {
     const [title, student] = await Promise.all([formationTitle(admin, booking.formation_id), username(admin, user.id)])
     const when = booking.scheduled_at ? ` du ${fmtParis(booking.scheduled_at)}` : ''
+    sendCoachSessionCancelledEmail(booking.coach_id, {
+      studentUsername: student ?? 'Un élève', formationTitle: title, scheduledAt: booking.scheduled_at, late: outcome === 'late',
+    }).catch(console.error)
     await notify(admin, {
       user_id: booking.coach_id,
       title:   'Séance annulée par l’élève',
@@ -127,7 +130,7 @@ async function refundCoachCancel(admin: SupabaseClient, booking: BookingRow, res
         try { refunded = await isBookingRefunded(stripe, booking.stripe_payment_intent_id, booking.id) }
         catch (err) { console.error('[bookings/cancel] lecture des remboursements impossible', { booking_id: booking.id, error: (err as Error).message }) }
       }
-      if (refunded) return notifyCoachCancel(admin, booking, true)
+      if (refunded) return notifyCoachCancel(admin, booking, true, null)
       if (coachCancelRollback(refunded) === 'keep') {
         console.error('[RECONCILE] séance annulée par le coach, remboursement incertain', { booking_id: booking.id, error: payment.error })
         await sendAdminAlertEmail({ subject: 'Annulation coach : remboursement à vérifier', details: { booking_id: booking.id, motif: payment.error } })
@@ -148,11 +151,12 @@ async function refundCoachCancel(admin: SupabaseClient, booking: BookingRow, res
   if (!reservedNow && (payment.mode !== 'refunded' || payment.already)) {
     return NextResponse.json({ success: true, already: true })
   }
-  return notifyCoachCancel(admin, booking, payment.mode === 'refunded')
+  return notifyCoachCancel(admin, booking, payment.mode === 'refunded', payment.refundedCents)
 }
 
-async function notifyCoachCancel(admin: SupabaseClient, booking: BookingRow, refunded: boolean) {
+async function notifyCoachCancel(admin: SupabaseClient, booking: BookingRow, refunded: boolean, refundedCents: number | null | undefined) {
   const title = await formationTitle(admin, booking.formation_id)
+  sendStudentSessionCancelledEmail(booking.student_id, { formationTitle: title, scheduledAt: booking.scheduled_at, refunded, refundedCents }).catch(console.error)
   const when  = booking.scheduled_at ? ` du ${fmtParis(booking.scheduled_at)}` : ''
   await notify(admin, {
     user_id: booking.student_id,
@@ -198,8 +202,11 @@ async function expireOnPackEnd(admin: SupabaseClient, booking: BookingRow) {
     if (revertError) console.error('[RECONCILE] demande expirée mais remboursement échoué', { booking_id: booking.id, error: revertError.message })
     return NextResponse.json({ error: 'Le remboursement a échoué, réessaie ou contacte le support.' }, { status: 500 })
   }
+  const title = await formationTitle(admin, booking.formation_id)
+  sendStudentRequestExpiredEmail(booking.student_id, {
+    formationTitle: title, refundedCents: payment.mode === 'refunded' ? payment.refundedCents : null, reason: 'pack_expired',
+  }).catch(console.error)
   if (booking.coach_id) {
-    const title = await formationTitle(admin, booking.formation_id)
     await notify(admin, {
       user_id: booking.coach_id,
       title:   'Demande annulée par l’élève',

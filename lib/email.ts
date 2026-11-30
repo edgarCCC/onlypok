@@ -22,6 +22,8 @@ type EmailType =
   | 'coach_new_booking' | 'student_booking_accepted' | 'student_booking_declined'
   | 'coach_slot_proposed' | 'student_slot_proposed' | 'coach_proof_reviewed' | 'admin_alert' | 'session_reminder'
   | 'coach_welcome' | 'coach_profile_live' | 'coach_suspended'
+  | 'student_request_expired' | 'coach_request_expired' | 'student_session_cancelled' | 'coach_session_cancelled'
+  | 'student_refunded'
 
 let resendClient: Resend | null = null
 function getResend(type: EmailType): Resend | null {
@@ -184,13 +186,13 @@ export async function sendCoachNewBookingEmail({
         <td align="right" style="font-size:13px;color:#2B2F26;font-weight:600;">${esc(packLabel)}</td>
       </tr>` : ''}
       ${price != null ? `<tr>
-        <td style="font-size:12px;color:#5F6357;padding-top:6px;">Montant retenu</td>
+        <td style="font-size:12px;color:#5F6357;padding-top:6px;">Montant payé</td>
         <td align="right" style="font-size:16px;font-weight:800;color:#58691B;">${price}€</td>
       </tr>` : ''}
     </table>
 
     <p style="font-size:12px;color:#5F6357;margin-bottom:0;margin-top:8px;">
-      Le paiement est retenu sur le compte de l'élève. Il sera libéré après ton acceptation.
+      Le paiement de l'élève est encaissé. Si tu refuses ou ne réponds pas à temps, il lui est remboursé.
     </p>
 
     ${cta('Voir la demande →', `${appUrl}/coach/agenda?tab=validate`)}
@@ -374,7 +376,7 @@ export async function sendCoachSlotConfirmedEmail({
 
     ${isPending
       ? `<p style="font-size:12px;color:#5F6357;margin-bottom:0;">
-           Le paiement de l'élève est retenu. Le lien de visio est créé quand tu acceptes ; en cas de refus, l'élève est remboursé.
+           Le paiement de l'élève est encaissé. Le lien de visio est créé quand tu acceptes ; en cas de refus, l'élève est remboursé.
          </p>
          ${cta('Accepter ou refuser →', `${appUrl}/coach/agenda?tab=validate`)}`
       : `${meetingBlock(meetingUrl)}
@@ -627,6 +629,140 @@ export async function sendCoachSuspendedEmail({ coachId }: { coachId: string }) 
 
   await sendEmail('coach_suspended', { to: email, subject: 'Ton espace coach OnlyPok est désactivé', html })
 }
+
+/* ─────────────────────────────────────────────────────────── */
+/* 6 ter. Argent et annulations (E7) : rendus purs, testés      */
+/*        dans tests/e2e/emails.spec.ts, puis envois            */
+/* ─────────────────────────────────────────────────────────── */
+export type RenderedEmail = { subject: string; html: string }
+
+export function formatEuros(cents: number): string {
+  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100)
+}
+
+/* « 05/12 à 14h30 », heure de Paris */
+export function formatShortSession(iso: string): string {
+  const date = new Date(iso)
+  const day  = date.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', timeZone: EMAIL_TIMEZONE })
+  const time = date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: EMAIL_TIMEZONE }).replace(':', 'h')
+  return `${day} à ${time}`
+}
+
+const REFUND_DELAY = 'Le montant sera crédité sur ton moyen de paiement sous 5 à 10 jours ouvrés.'
+
+function refundBlock(cents: number | null | undefined): string {
+  if (!cents || cents <= 0) return ''
+  return `
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(88,105,27,0.04);border:1px solid rgba(88,105,27,0.15);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
+      <tr>
+        <td style="font-size:13px;color:#2B2F26;">Montant remboursé</td>
+        <td align="right" style="font-size:16px;color:#58691B;font-weight:800;">${formatEuros(cents)}</td>
+      </tr>
+      <tr><td colspan="2" style="font-size:12px;color:#5F6357;padding-top:4px;">${REFUND_DELAY}</td></tr>
+    </table>`
+}
+
+export function renderRequestExpiredStudent({ formationTitle, refundedCents, reason }: {
+  formationTitle: string
+  refundedCents?: number | null
+  /* no_answer : le coach n'a pas répondu à temps ; pack_expired : annulation sur un pack échu */
+  reason: 'no_answer' | 'pack_expired'
+}): RenderedEmail {
+  const why = reason === 'pack_expired'
+    ? `Ton pack a expiré : ta demande de coaching pour <em>${esc(formationTitle)}</em> ne peut plus être planifiée.`
+    : `Le coach n'a pas répondu à temps à ta demande de coaching pour <em>${esc(formationTitle)}</em>.`
+  return {
+    subject: 'Ta demande a expiré',
+    html: shell(`
+      ${eyebrow('Demande expirée')}
+      ${title('Ta demande a expiré')}
+      ${paragraph(why)}
+      ${refundBlock(refundedCents)}
+      ${cta('Explorer les coachs →', `${getAppUrl()}/coaches`)}
+    `),
+  }
+}
+
+export function renderRequestExpiredCoach({ formationTitle }: { formationTitle: string }): RenderedEmail {
+  return {
+    subject: 'Une demande a expiré sans réponse',
+    html: shell(`
+      ${eyebrow('Demande expirée')}
+      ${title('Une demande a expiré sans réponse')}
+      ${paragraph(`Tu n'as pas répondu à temps (${COACH_APPROVAL_HOURS} h au plus, avant l'heure du créneau) à une demande de coaching pour <em>${esc(formationTitle)}</em>. Elle a expiré et l'élève a été remboursé.`)}
+      ${cta('Mon agenda →', `${getAppUrl()}/coach/agenda?tab=validate`)}
+    `),
+  }
+}
+
+export function renderSessionCancelledByCoach({ formationTitle, scheduledAt, refunded, refundedCents }: {
+  formationTitle: string
+  scheduledAt: string | null
+  /* false : rien n'avait été encaissé, pas de remboursement à annoncer */
+  refunded: boolean
+  refundedCents?: number | null
+}): RenderedEmail {
+  const heading = scheduledAt ? `Ta séance du ${formatShortSession(scheduledAt)} est annulée par le coach` : 'Ta séance est annulée par le coach'
+  return {
+    subject: heading,
+    html: shell(`
+      ${eyebrow('Séance annulée')}
+      ${title(heading)}
+      ${paragraph(`Ton coach a annulé la séance <em>${esc(formationTitle)}</em>${refunded ? ` : elle t'est remboursée.${refundedCents ? '' : ` ${REFUND_DELAY}`}` : '.'} L'horaire est donné à l'${EMAIL_TZ_LABEL}.`)}
+      ${refunded ? refundBlock(refundedCents) : ''}
+      ${cta('Mon planning →', `${getAppUrl()}/schedule`)}
+    `),
+  }
+}
+
+export function renderSessionCancelledByStudent({ studentUsername, formationTitle, scheduledAt, late }: {
+  studentUsername: string
+  formationTitle: string
+  scheduledAt: string | null
+  /* annulée à moins de 24 h : la séance reste due au coach */
+  late: boolean
+}): RenderedEmail {
+  const when = scheduledAt ? ` du ${formatShortSession(scheduledAt)}` : ''
+  return {
+    subject: `${studentUsername} a annulé sa séance${when}${late ? ', la séance reste due' : ''}`,
+    html: shell(`
+      ${eyebrow('Séance annulée')}
+      ${title(`${esc(studentUsername)} a annulé sa séance${when}`)}
+      ${paragraph(late
+        ? `L'annulation de la séance <em>${esc(formationTitle)}</em> arrive à moins de 24 h : la séance reste due et te sera reversée.`
+        : `La séance <em>${esc(formationTitle)}</em> est annulée. Le créneau est libéré, l'élève en choisira un autre.`)}
+      ${cta('Mon agenda →', `${getAppUrl()}/coach/agenda?tab=upcoming`)}
+    `),
+  }
+}
+
+export function renderRefundIssued({ amountCents, itemTitle }: { amountCents: number; itemTitle: string }): RenderedEmail {
+  const heading = `Tu as été remboursé de ${formatEuros(amountCents)}`
+  return {
+    subject: heading,
+    html: shell(`
+      ${eyebrow('Remboursement')}
+      ${title(heading)}
+      ${paragraph(`Ton achat <em>${esc(itemTitle)}</em> t'a été remboursé. ${REFUND_DELAY}`)}
+    `),
+  }
+}
+
+async function sendRendered(type: EmailType, userId: string, rendered: RenderedEmail): Promise<void> {
+  const email = await getUserEmail(userId, type)
+  if (email) await sendEmail(type, { to: email, ...rendered })
+}
+
+export const sendStudentRequestExpiredEmail = (studentId: string, args: Parameters<typeof renderRequestExpiredStudent>[0]) =>
+  sendRendered('student_request_expired', studentId, renderRequestExpiredStudent(args))
+export const sendCoachRequestExpiredEmail = (coachId: string, args: Parameters<typeof renderRequestExpiredCoach>[0]) =>
+  sendRendered('coach_request_expired', coachId, renderRequestExpiredCoach(args))
+export const sendStudentSessionCancelledEmail = (studentId: string, args: Parameters<typeof renderSessionCancelledByCoach>[0]) =>
+  sendRendered('student_session_cancelled', studentId, renderSessionCancelledByCoach(args))
+export const sendCoachSessionCancelledEmail = (coachId: string, args: Parameters<typeof renderSessionCancelledByStudent>[0]) =>
+  sendRendered('coach_session_cancelled', coachId, renderSessionCancelledByStudent(args))
+export const sendStudentRefundedEmail = (studentId: string, args: Parameters<typeof renderRefundIssued>[0]) =>
+  sendRendered('student_refunded', studentId, renderRefundIssued(args))
 
 /* ─────────────────────────────────────────────────────────── */
 /* 7. Admin — alerte technique (échec webhook, booking perdu)  */

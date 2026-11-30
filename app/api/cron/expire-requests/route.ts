@@ -4,6 +4,7 @@ import Stripe from 'stripe'
 import { releaseDeclinedBookingPayment } from '@/lib/bookings'
 import { MAX_EXPIRIES_PER_RUN, REQUEST_TTL_HOURS, expiredRequests, expiryCutoff, reconcileSince, type ExpiringBooking } from '@/lib/requests/expiry'
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
+import { sendCoachRequestExpiredEmail, sendStudentRequestExpiredEmail } from '@/lib/email'
 
 /* Tâche horaire (.github/workflows/expire-requests.yml) : une demande de coaching sans réponse du coach
    depuis REQUEST_TTL_HOURS passe en 'expired' et l'élève est remboursé (décision X6).
@@ -30,8 +31,10 @@ async function titlesOf(admin: Admin, rows: readonly Row[]): Promise<Map<string,
   return new Map((data ?? []).map((formation) => [formation.id as string, formation.title as string | null]))
 }
 
-// Notifications : insertion réservée au service-role (RLS)
-async function notifyExpired(admin: Admin, booking: Row, title: string, refunded: boolean): Promise<void> {
+// Notifications : insertion réservée au service-role (RLS). Emails sans attente : un échec ne bloque pas le cron.
+async function notifyExpired(admin: Admin, booking: Row, title: string, refunded: boolean, refundedCents?: number): Promise<void> {
+  sendStudentRequestExpiredEmail(booking.student_id, { formationTitle: title, refundedCents, reason: 'no_answer' }).catch(console.error)
+  sendCoachRequestExpiredEmail(booking.coach_id, { formationTitle: title }).catch(console.error)
   const { error } = await admin.from('notifications').insert([
     {
       user_id: booking.student_id,
@@ -76,7 +79,7 @@ async function reconcile(admin: Admin, stripe: Stripe, now: Date): Promise<{ che
     // Ne notifier que le remboursement fait maintenant : les autres ont déjà été notifiés
     if (payment.mode !== 'refunded' || payment.already || !payment.refundedCents) continue
     recovered++
-    await notifyExpired(admin, booking, (booking.formation_id && titleOf.get(booking.formation_id)) || 'coaching', true)
+    await notifyExpired(admin, booking, (booking.formation_id && titleOf.get(booking.formation_id)) || 'coaching', true, payment.refundedCents)
   }
   return { checked: rows.length, recovered, failed }
 }
@@ -134,7 +137,7 @@ export async function GET(req: Request) {
     }
     expired++
 
-    await notifyExpired(admin, booking, (booking.formation_id && titleOf.get(booking.formation_id)) || 'coaching', payment.mode === 'refunded')
+    await notifyExpired(admin, booking, (booking.formation_id && titleOf.get(booking.formation_id)) || 'coaching', payment.mode === 'refunded', payment.refundedCents)
   }
 
   console.info('[cron/expire-requests] résumé', { found: due.length, expired, failed, skipped, reconciled })

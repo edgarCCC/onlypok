@@ -1,12 +1,15 @@
 import type Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { sendAdminAlertEmail } from '@/lib/email'
+import { sendAdminAlertEmail, sendStudentRefundedEmail } from '@/lib/email'
 import { markBookingsRefunded } from '@/lib/bookings'
 import { markPurchaseRefunded } from '@/lib/purchases'
 import { ALERTED_KEY, planBookingRefunds } from './refund-plan'
 
 /* Traitement des échecs, remboursements et litiges (R9). Chaque fonction est
    idempotente et LÈVE en cas d'échec : la route répond 500 et Stripe rejoue. */
+
+/* Posé sur un refund déjà annoncé à l'élève par email. */
+const NOTIFIED_KEY = 'onlypok_student_notified'
 
 const idOf = (v: string | { id: string } | null | undefined): string | null =>
   typeof v === 'string' ? v : v?.id ?? null
@@ -20,7 +23,7 @@ export async function handleChargeRefunded(admin: SupabaseClient, stripe: Stripe
   }
 
   const [bookingsRes, refunds] = await Promise.all([
-    admin.from('bookings').select('id, status').eq('stripe_payment_intent_id', piId),
+    admin.from('bookings').select('id, status, student_id, formation_id').eq('stripe_payment_intent_id', piId),
     stripe.refunds.list({ payment_intent: piId, limit: 100 }),
   ])
   if (bookingsRes.error) throw new Error(`lecture bookings : ${bookingsRes.error.message}`)
@@ -37,11 +40,14 @@ export async function handleChargeRefunded(admin: SupabaseClient, stripe: Stripe
 
   /* Total uniquement : un remboursement partiel ne retire pas l'accès. */
   let purchaseFound = false
+  let purchaseSessionId: string | undefined
   if (charge.refunded) {
     const res = await markPurchaseRefunded(admin, stripe, piId)
     if (res.error) throw new Error(`formation_purchases.refunded_at : ${res.error.message}`)
     purchaseFound = res.found
+    purchaseSessionId = res.sessionId
   }
+  if (charge.refunded) await notifyStudentRefund(admin, stripe, refunds.data, bookings, purchaseFound ? purchaseSessionId : undefined)
 
   console.info('[stripe/webhook] charge.refunded', {
     charge: charge.id, payment_intent: piId, total: charge.refunded,
@@ -66,6 +72,37 @@ export async function handleChargeRefunded(admin: SupabaseClient, stripe: Stripe
       },
     })
   }
+}
+
+/* Remboursement total fait depuis le tableau de bord Stripe : un email à l'élève. Nos propres remboursements
+   (refus, expiration, annulation) portent metadata.booking_id et ont déjà leur email : exclus. Chaque refund
+   annoncé est marqué AVANT l'envoi : un rejeu de l'événement ne renvoie rien. L'envoi part sans attente. */
+async function notifyStudentRefund(
+  admin: SupabaseClient,
+  stripe: Stripe,
+  refunds: readonly Stripe.Refund[],
+  bookings: readonly { student_id: string | null; formation_id: string | null }[],
+  purchaseSessionId: string | undefined,
+): Promise<void> {
+  const fresh = refunds.filter(r => r.status === 'succeeded' && !r.metadata?.booking_id && r.metadata?.[NOTIFIED_KEY] !== '1')
+  if (!fresh.length) return
+
+  let target: { student_id: string | null; formation_id: string | null } | undefined = bookings[0]
+  if (!target && purchaseSessionId) {
+    const { data } = await admin.from('formation_purchases').select('user_id, formation_id')
+      .eq('stripe_session_id', purchaseSessionId).limit(1).maybeSingle()
+    target = data ? { student_id: data.user_id as string, formation_id: data.formation_id as string } : undefined
+  }
+  if (!target?.student_id) return
+
+  const { data: formation } = target.formation_id
+    ? await admin.from('formations').select('title').eq('id', target.formation_id).maybeSingle()
+    : { data: null }
+  await Promise.all(fresh.map(r => stripe.refunds.update(r.id, { metadata: { [NOTIFIED_KEY]: '1' } })))
+  sendStudentRefundedEmail(target.student_id, {
+    amountCents: fresh.reduce((sum, r) => sum + r.amount, 0),
+    itemTitle:   (formation?.title as string | undefined) ?? 'OnlyPok',
+  }).catch(console.error)
 }
 
 /* charge.dispute.created : alerte + journal, l'accès n'est pas retiré. */
