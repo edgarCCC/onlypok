@@ -34,7 +34,7 @@ const ALL: Highlight[] = [
   { id: 'cancel',      Icon: Calendar,      label: 'Annulation gratuite',      desc: "Annulation sans frais jusqu'à 24h avant la session" },
   { id: 'whatsapp',    Icon: Phone,         label: 'Hotline WhatsApp',         desc: 'Réponses rapides entre sessions par messagerie' },
   { id: 'progress',    Icon: TrendingUp,    label: 'Suivi de progression',     desc: 'Rapport de progression fourni à chaque session' },
-  { id: 'guarantee',   Icon: CheckCircle,   label: 'Garantie résultats',       desc: 'Progressez ou remboursé — engagement du coach' },
+  { id: 'guarantee',   Icon: CheckCircle,   label: 'Garantie résultats',       desc: 'Progresse ou sois remboursé — engagement du coach' },
   { id: 'database',    Icon: Database,      label: 'Base de mains',            desc: 'Accès à une base de données de mains analysées' },
   { id: 'priority',    Icon: Zap,           label: 'Priorité réservation',     desc: 'Créneaux prioritaires pour les élèves réguliers' },
   { id: 'structured',  Icon: BookOpen,      label: 'Programme structuré',      desc: 'Contenu organisé en chapitres et leçons progressifs' },

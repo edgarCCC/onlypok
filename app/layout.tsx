@@ -18,10 +18,10 @@ export const metadata: Metadata = {
     default: 'OnlyPok — La plateforme des joueurs de poker',
     template: '%s — OnlyPok',
   },
-  description: 'Formations, coaching et outils pour progresser au poker. Apprenez des meilleurs, progressez vite.',
+  description: 'Formations, coaching et outils pour progresser au poker. Apprends des meilleurs, progresse vite.',
   openGraph: {
     title: 'OnlyPok — La plateforme des joueurs de poker',
-    description: 'Formations, coaching et outils pour progresser au poker. Apprenez des meilleurs, progressez vite.',
+    description: 'Formations, coaching et outils pour progresser au poker. Apprends des meilleurs, progresse vite.',
     siteName: 'OnlyPok',
     locale: 'fr_FR',
     type: 'website',
