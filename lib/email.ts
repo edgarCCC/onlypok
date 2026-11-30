@@ -23,7 +23,7 @@ type EmailType =
   | 'coach_slot_proposed' | 'student_slot_proposed' | 'coach_proof_reviewed' | 'admin_alert' | 'session_reminder'
   | 'coach_welcome' | 'coach_profile_live' | 'coach_suspended'
   | 'student_request_expired' | 'coach_request_expired' | 'student_session_cancelled' | 'coach_session_cancelled'
-  | 'student_refunded'
+  | 'student_refunded' | 'student_purchase_confirmed'
 
 let resendClient: Resend | null = null
 function getResend(type: EmailType): Resend | null {
@@ -748,6 +748,35 @@ export function renderRefundIssued({ amountCents, itemTitle }: { amountCents: nu
   }
 }
 
+/* Achat d'une formation ou d'une vidéo (E5). Le prix affiché d'un contenu est le prix payé : pas de détail des frais. */
+export function renderPurchaseConfirmation({ formationId, title: itemTitle, coachName, contentType, amountCents }: {
+  formationId: string
+  title: string
+  coachName: string
+  contentType: 'formation' | 'video'
+  amountCents: number | null
+}): RenderedEmail {
+  const appUrl = getAppUrl()
+  const isVideo = contentType === 'video'
+  const href = `${appUrl}/formations/${encodeURIComponent(formationId)}${isVideo ? '' : '/learn'}`
+  return {
+    subject: `Ton achat : ${itemTitle}`,
+    html: shell(`
+      ${eyebrow('Achat confirmé')}
+      ${title(esc(itemTitle))}
+      ${paragraph(`${isVideo ? 'Vidéo' : 'Formation'} de <strong>${esc(coachName)}</strong>. Ton accès est immédiat.`)}
+      ${amountCents != null ? `<table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
+        <tr>
+          <td style="font-size:13px;color:#2B2F26;">Montant payé</td>
+          <td align="right" style="font-size:16px;color:#58691B;font-weight:800;">${formatEuros(amountCents)}</td>
+        </tr>
+      </table>` : ''}
+      ${cta(isVideo ? 'Regarder la vidéo →' : 'Commencer la formation →', href)}
+      <p style="font-size:11px;color:#5F6357;margin-top:20px;">Conditions de vente : <a href="${appUrl}/legal/cgv">${esc(appUrl.replace(/^https?:\/\//, ''))}/legal/cgv</a></p>
+    `),
+  }
+}
+
 async function sendRendered(type: EmailType, userId: string, rendered: RenderedEmail): Promise<void> {
   const email = await getUserEmail(userId, type)
   if (email) await sendEmail(type, { to: email, ...rendered })
@@ -763,6 +792,31 @@ export const sendCoachSessionCancelledEmail = (coachId: string, args: Parameters
   sendRendered('coach_session_cancelled', coachId, renderSessionCancelledByStudent(args))
 export const sendStudentRefundedEmail = (studentId: string, args: Parameters<typeof renderRefundIssued>[0]) =>
   sendRendered('student_refunded', studentId, renderRefundIssued(args))
+
+/* Lit le contenu et le coach, puis envoie. Appelé une seule fois par paiement (lib/purchases.ts). */
+export async function sendPurchaseConfirmationEmail({ userId, formationId, amountCents }: {
+  userId: string
+  formationId: string
+  amountCents: number | null
+}): Promise<void> {
+  const admin = createAdminSupabaseClient()
+  const { data: formation, error } = await admin.from('formations')
+    .select('title, content_type, coach_id').eq('id', formationId).single()
+  if (error || !formation) {
+    console.error('[email] achat : contenu introuvable', { formationId, erreur: error?.message })
+    return
+  }
+  const { data: coach } = formation.coach_id
+    ? await admin.from('profiles').select('username').eq('id', formation.coach_id).single()
+    : { data: null }
+  await sendRendered('student_purchase_confirmed', userId, renderPurchaseConfirmation({
+    formationId,
+    title: formation.title ?? 'Ton contenu',
+    coachName: coach?.username ?? 'ton coach',
+    contentType: formation.content_type === 'video' ? 'video' : 'formation',
+    amountCents,
+  }))
+}
 
 /* ─────────────────────────────────────────────────────────── */
 /* 7. Admin — alerte technique (échec webhook, booking perdu)  */

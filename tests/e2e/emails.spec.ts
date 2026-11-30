@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import {
-  formatEuros, formatShortSession, renderRefundIssued, renderRequestExpiredCoach, renderRequestExpiredStudent,
+  formatEuros, formatShortSession, renderPurchaseConfirmation, renderRefundIssued, renderRequestExpiredCoach, renderRequestExpiredStudent,
   renderSessionCancelledByCoach, renderSessionCancelledByStudent,
 } from '../../lib/email'
 
@@ -66,5 +66,19 @@ test.describe('Emails : argent et annulations', () => {
   test('valeurs utilisateur échappées', () => {
     const { html } = renderSessionCancelledByStudent({ studentUsername: '<b>x</b>', formationTitle: 'a', scheduledAt: null, late: false })
     expect(html).not.toContain('<b>x</b>')
+  })
+
+  test('achat : sujet, montant, lien vers le contenu, CGV', () => {
+    const formation = renderPurchaseConfirmation({ formationId: 'f1', title: 'Formation MTT', coachName: 'ViktorMTT', contentType: 'formation', amountCents: 12990 })
+    const video = renderPurchaseConfirmation({ formationId: 'v1', title: 'Push/fold', coachName: 'ViktorMTT', contentType: 'video', amountCents: 1500 })
+    expect(formation.subject).toBe('Ton achat : Formation MTT')
+    expect(plain(formation.html).replace(/\s/g, ' ')).toContain('129,90 €')
+    expect(formation.html).toContain('/formations/f1/learn"')
+    expect(video.html).toContain('/formations/v1"')
+    for (const { subject, html } of [formation, video]) {
+      expect(html).toContain('/legal/cgv')
+      expect(plain(html)).toContain('ViktorMTT')
+      for (const text of [subject, plain(html)]) expect(text).not.toMatch(/undefined|null|NaN/)
+    }
   })
 })

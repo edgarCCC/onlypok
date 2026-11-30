@@ -1,6 +1,8 @@
 import type Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { after } from 'next/server'
 import { splitPayment } from '@/lib/fees'
+import { sendPurchaseConfirmationEmail } from '@/lib/email'
 
 type PurchaseError = { message: string; code?: string } | null
 
@@ -31,11 +33,14 @@ const toErr = (e: { message: string; code?: string } | null): PurchaseError =>
    rattache plutôt que d'en créer une seconde.
 
    Avant la migration SQL : repli automatique sur l'ancien upsert
-   (formation_id, user_id) — aucune régression si le code est déployé avant. */
+   (formation_id, user_id) — aucune régression si le code est déployé avant.
+
+   inserted=true seulement pour l'appel qui a créé la ligne de ce paiement :
+   c'est lui, et lui seul, qui envoie l'email d'achat (E5, hors coaching). */
 export async function recordPurchaseFromSession(
   admin: SupabaseClient,
   session: Stripe.Checkout.Session,
-): Promise<{ error: PurchaseError }> {
+): Promise<{ error: PurchaseError; inserted?: boolean }> {
   const meta        = session.metadata ?? {}
   const formationId = meta.formation_id
   const userId      = meta.user_id
@@ -103,7 +108,13 @@ export async function recordPurchaseFromSession(
     stripe_session_id: session.id,
     ...(amounts ?? {}),
   })
-  if (!insertError) return { error: null }
+  if (!insertError) {
+    /* after : l'envoi survit à la réponse (Vercel). Le coaching a ses propres emails (lib/bookings.ts). */
+    if (contentType !== 'coaching') {
+      after(() => sendPurchaseConfirmationEmail({ userId, formationId, amountCents: session.amount_total }).catch(console.error))
+    }
+    return { error: null, inserted: true }
+  }
 
   if (insertError.code === '23505') {
     /* Course entre webhook et verify-session : la même session vient d'être
