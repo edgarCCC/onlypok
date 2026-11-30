@@ -84,7 +84,15 @@ export default function OnboardingPage() {
       return
     }
     /* Dernière étape : le profil passe au catalogue, avec son offre de coaching. */
-    if (!user || !(await save({ onboarding_completed: true }))) { setSaving(false); return }
+    if (!user || !(await save())) { setSaving(false); return }
+    /* onboarding_completed ne s'écrit plus depuis le navigateur : le serveur revérifie le profil et le publie. */
+    const published = await fetch('/api/coach/complete-onboarding', { method: 'POST' }).catch(() => null)
+    if (!published?.ok) {
+      console.error('[coach/onboarding] publication refusée :', published?.status ?? 'réseau')
+      setError('La publication de ton profil n’a pas abouti. Vérifie ta connexion et réessaie.')
+      setSaving(false)
+      return
+    }
     const listing = coachingListing(form, user.id, profile?.username ?? '')
     const { data: existing } = await supabase.from('formations').select('id').eq('coach_id', user.id).eq('content_type', 'coaching').maybeSingle()
     const written = existing?.id

@@ -257,6 +257,12 @@ export function stepIssues(step: OnboardingStepKey, form: CoachForm): string[] {
   return issues
 }
 
+/** Toutes les étapes remplies ? Rejoué côté serveur avant de publier le profil (POST /api/coach/complete-onboarding). */
+export function onboardingComplete(form: CoachForm): { ok: boolean; issues: string[] } {
+  const issues = ONBOARDING_STEPS.flatMap(({ key }) => stepIssues(key, form))
+  return { ok: issues.length === 0, issues }
+}
+
 /** La première étape incomplète : là où reprendre une inscription interrompue. */
 export function firstOpenStep(form: CoachForm): number {
   const index = ONBOARDING_STEPS.findIndex(({ key }) => stepIssues(key, form).length > 0)

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
+import SuspendCoachButton from '@/components/admin/SuspendCoachButton'
 import { Users, Search, ExternalLink, ChevronDown, ChevronUp, Clock, ShieldCheck, AlertCircle, Eye, Loader2, BadgeCheck } from 'lucide-react'
 
 const CREAM  = 'var(--text)'
@@ -156,6 +157,7 @@ function CoachCard({ coach }: { coach: CoachRow }) {
                   </button>
                 )}
               </div>
+              <SuspendCoachButton coachId={coach.id} username={coach.username ?? 'ce coach'} />
             </div>
           )}
         </div>

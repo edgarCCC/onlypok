@@ -16,7 +16,7 @@ import { boolean, object, optional, readJsonBody } from '@/lib/validate'
  * Réponses :
  *   200 { ok: true, role: 'coach', alreadyCoach, termsRecorded }
  *   400 JSON invalide, acceptTerms non booléen ou conditions non acceptées · 401 non connecté
- *   403 compte non élève (admin) · 409 profil modifié entre-temps · 413 corps trop volumineux
+ *   403 compte non élève (admin) ou suspendu (coach_suspended_at, N3b) · 409 profil modifié entre-temps · 413 corps trop volumineux
  *   415 Content-Type autre que JSON · 429 trop de tentatives · 500 écriture impossible
  *
  * Profil absent (upsert client échoué après signUp, compte social sans passage
@@ -31,6 +31,7 @@ import { boolean, object, optional, readJsonBody } from '@/lib/validate'
  */
 
 const TERMS_COLUMN = 'coach_terms_accepted_at'
+const SUSPENDED_COLUMN = 'coach_suspended_at'
 const MISSING_COLUMN_CODES = new Set(['PGRST204', '42703'])
 const UNIQUE_VIOLATION = '23505'
 const APPLY_RATE_LIMIT = 5          // tentatives…
@@ -41,11 +42,20 @@ const USERNAME_RETRIES = 3
 // Q11 : acceptTerms facultatif ici (un coach déjà promu reçoit 200 sans l'envoyer), booléen strict sinon.
 const ApplyBody = object({ acceptTerms: optional(boolean()) })
 
-type ProfileRow = { id: string; role: string | null }
+type ProfileRow = { id: string; role: string | null; coach_suspended_at?: string | null }
 type UserMeta = { username?: string; full_name?: string; name?: string; avatar_url?: string }
 
-function isMissingTermsColumn(error: PostgrestError): boolean {
-  return MISSING_COLUMN_CODES.has(error.code) && error.message.includes(TERMS_COLUMN)
+function isMissingColumn(error: PostgrestError, column: string): boolean {
+  return MISSING_COLUMN_CODES.has(error.code) && error.message.includes(column)
+}
+
+/* Profil avec son drapeau de suspension. Repli tant que sql/coach-suspension.sql
+   n'est pas lancé : lecture sans la colonne, journalisée (aucune suspension possible). */
+async function readProfile(admin: SupabaseClient, userId: string) {
+  const first = await admin.from('profiles').select(`id, role, ${SUSPENDED_COLUMN}`).eq('id', userId).maybeSingle()
+  if (!first.error || !isMissingColumn(first.error, SUSPENDED_COLUMN)) return first
+  console.warn(`[coach/apply] colonne ${SUSPENDED_COLUMN} absente (lance sql/coach-suspension.sql) : suspension non vérifiée pour ${userId}`)
+  return admin.from('profiles').select('id, role').eq('id', userId).maybeSingle()
 }
 
 /* Profil élève minimal : même logique et mêmes champs que
@@ -103,11 +113,7 @@ export async function POST(req: NextRequest) {
   if (!body.ok) return body.response
 
   const admin = createAdminSupabaseClient()
-  const { data: existing, error: readError } = await admin
-    .from('profiles')
-    .select('id, role')
-    .eq('id', user.id)
-    .maybeSingle()
+  const { data: existing, error: readError } = await readProfile(admin, user.id)
 
   if (readError) {
     console.error('[coach/apply] lecture du profil impossible:', readError.message)
@@ -126,6 +132,11 @@ export async function POST(req: NextRequest) {
   if (profile.role !== 'student') {
     return NextResponse.json({ error: 'Réservé aux comptes élève' }, { status: 403 })
   }
+  // Coach rétrogradé par l'admin : message volontairement générique
+  if (profile.coach_suspended_at) {
+    console.warn(`[coach/apply] demande refusée, compte suspendu : ${user.id}`)
+    return NextResponse.json({ error: 'Action impossible pour ce compte, contacte le support' }, { status: 403 })
+  }
   if (body.data.acceptTerms !== true) {
     return NextResponse.json({ error: 'Tu dois accepter les conditions coach' }, { status: 400 })
   }
@@ -136,7 +147,7 @@ export async function POST(req: NextRequest) {
   let termsRecorded = true
   let result = await promoteToCoach(admin, user.id, { ...baseUpdate, [TERMS_COLUMN]: acceptedAt })
 
-  if (result.error && isMissingTermsColumn(result.error)) {
+  if (result.error && isMissingColumn(result.error, TERMS_COLUMN)) {
     console.warn(
       `[coach/apply] colonne ${TERMS_COLUMN} absente (lance sql/coach-terms.sql) : ` +
       `acceptation NON horodatée en base pour ${user.id} à ${acceptedAt}`,
