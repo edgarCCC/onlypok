@@ -95,7 +95,10 @@ export default function BecomeCoachPage() {
 
     const { data, error: signUpError } = await supabase.auth.signUp({
       email, password,
-      options: { data: { username: uname, role: 'student' } },
+      options: {
+        data: { username: uname, role: 'student' },
+        emailRedirectTo: `${window.location.origin}/auth/callback?next=/become-coach`,
+      },
     })
     if (signUpError) { fail(signUpError.message); return }
     if (!data.user || !data.session) {

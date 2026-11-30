@@ -23,6 +23,13 @@ export async function proxy(request: NextRequest) {
     }
   )
 
+  // Les cookies rafraîchis par getUser() doivent aussi partir sur les redirections
+  const redirectTo = (url: URL) => {
+    const response = NextResponse.redirect(url)
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie))
+    return response
+  }
+
   const { data: { user } } = await supabase.auth.getUser()
   const { pathname } = request.nextUrl
 
@@ -35,7 +42,7 @@ export async function proxy(request: NextRequest) {
   if (!user) {
     if (isAdminLogin) return supabaseResponse
     if (isAdminRoute(pathname)) {
-      return NextResponse.redirect(new URL('/admin/login', request.url))
+      return redirectTo(new URL('/admin/login', request.url))
     }
     const isProtected = isCoachRoute(pathname) || isStudentRoute(pathname)
     if (isProtected) {
@@ -43,7 +50,7 @@ export async function proxy(request: NextRequest) {
       // Le trainer et le tracker amènent sur la création de compte, le reste sur la connexion.
       const loginUrl = new URL(opensOnRegister(pathname) ? '/register' : '/login', request.url)
       loginUrl.searchParams.set('next', `${pathname}${request.nextUrl.search}`)
-      return NextResponse.redirect(loginUrl)
+      return redirectTo(loginUrl)
     }
     return supabaseResponse
   }
@@ -58,23 +65,23 @@ export async function proxy(request: NextRequest) {
 
   // Connecté sur la landing : vers son espace (D2 §2.1). ?preview=1 laisse voir la landing, pour la recette.
   if (pathname === '/' && request.nextUrl.searchParams.get('preview') !== '1') {
-    return NextResponse.redirect(new URL(homeForRole(role), request.url))
+    return redirectTo(new URL(homeForRole(role), request.url))
   }
 
   if (isCoachRoute(pathname) && role !== 'coach' && role !== 'admin') {
-    return NextResponse.redirect(new URL('/formations', request.url))
+    return redirectTo(new URL('/formations', request.url))
   }
 
   // Connecté sur la page de login admin : un admin file au dashboard,
   // un autre rôle voit la page (elle refuse et déconnecte côté client)
   if (isAdminLogin) {
     return role === 'admin'
-      ? NextResponse.redirect(new URL('/admin', request.url))
+      ? redirectTo(new URL('/admin', request.url))
       : supabaseResponse
   }
 
   if (isAdminRoute(pathname) && role !== 'admin') {
-    return NextResponse.redirect(new URL('/', request.url))
+    return redirectTo(new URL('/', request.url))
   }
 
   // Connecté sur /login ou /register : retour à la page demandée (`next` sûr et
@@ -82,7 +89,7 @@ export async function proxy(request: NextRequest) {
   if (isAuthRoute(pathname)) {
     const target = safeNext(request.nextUrl.searchParams.get('next'))
     const dest = target && !isAuthRoute(target) ? target : homeForRole(role)
-    return NextResponse.redirect(new URL(dest, request.url))
+    return redirectTo(new URL(dest, request.url))
   }
 
   return supabaseResponse

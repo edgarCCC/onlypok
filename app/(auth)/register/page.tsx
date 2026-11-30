@@ -69,7 +69,10 @@ function RegisterForm({ next }: { next: string | null }) {
     const supabase = createClient()
     const { data, error: signUpError } = await supabase.auth.signUp({
       email, password,
-      options: { data: { username, role: 'student' } },
+      options: {
+        data: { username, role: 'student' },
+        emailRedirectTo: `${window.location.origin}${withNext('/auth/callback', next)}`,
+      },
     })
     if (signUpError) { setError(signUpError.message); setLoading(false); return }
     if (data.user) {

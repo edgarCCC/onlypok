@@ -51,5 +51,5 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${origin}${next ?? homeForRole(role)}`)
+  return NextResponse.redirect(new URL(next ?? homeForRole(role), req.url))
 }

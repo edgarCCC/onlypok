@@ -24,6 +24,12 @@ test.describe('safeNext — n’accepte qu’un chemin interne', () => {
     })
   }
 
+  for (const value of ACCEPTED) {
+    test(`new URL(${JSON.stringify(value)}, base) reste sur l'origine`, () => {
+      expect(new URL(safeNext(value)!, 'https://app.test/auth/callback').origin).toBe('https://app.test')
+    })
+  }
+
   const REJECTED: Array<string | null | undefined> = [
     null, undefined, '',
     'formations', 'evil.com/',
