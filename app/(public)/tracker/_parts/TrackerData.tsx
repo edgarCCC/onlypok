@@ -2,10 +2,12 @@
 // Les données du tracker, chargées une fois pour les quatre écrans : tournois, sessions de cash, dépôts et retraits, bankroll de départ.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { fromRow, savePositionStats, toRow, type CashSession, type Played, type TournamentRow, type Transaction } from '@/lib/tracker/stats'
+import { MISSING_TABLE, fromRow, savePositionStats, toRow, type CashSession, type PositionCounts, type Played, type TournamentRow, type Transaction } from '@/lib/tracker/stats'
 import type { Tournament } from '@/lib/tracker/types'
 
 type Status = 'loading' | 'signed-out' | 'ready' | 'error'
+/** Stats par position : à part, pour qu'une table absente (sql/tracker-positions.sql pas encore passé) ne bloque rien. */
+export interface PositionData { status: 'loading' | 'ready' | 'missing' | 'error'; rows: PositionCounts[] }
 export interface NewSession { date: string; stakes: string; variant: string; location: string; buy_in: number; cash_out: number; duration: number | null; notes: string | null }
 export interface NewTransaction { date: string; type: 'deposit' | 'withdrawal'; amount: number; notes: string | null }
 
@@ -15,6 +17,7 @@ interface TrackerState {
   sessions: CashSession[]
   transactions: Transaction[]
   initialBankroll: number
+  positions: PositionData
   /** Enregistre des tournois lus dans des fichiers. Renvoie un message d'erreur, ou `null` si tout s'est bien passé. */
   saveTournaments: (list: readonly Tournament[]) => Promise<string | null>
   addSession: (session: NewSession) => Promise<string | null>
@@ -31,6 +34,7 @@ const PAGE = 1000
 /* Un envoi trop gros dépasse la taille de requête acceptée : les tournois partent par lots. */
 const SAVE_BATCH = 500
 const ROW_COLUMNS = 'id, tournament_id, tournament_name, room, date, buy_in_prize, buy_in_bounty, buy_in_rake, buy_in_total, placement, total_players, prize_pool, prize_won, bounties_won, net_profit, duration_secs, hands_played, vpip_pct, pfr_pct, three_bet_pct, type, speed, hero_name'
+const POSITION_COLUMNS = 'position, table_size, format, played_on, hands, vpip, pfr, threebet_opp, threebet, steal_opp, steal'
 const SAVE_ERROR = 'L’enregistrement a échoué. Vérifie ta connexion et réessaie.'
 
 export function TrackerProvider({ children }: { children: ReactNode }) {
@@ -41,6 +45,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<CashSession[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [initialBankroll, setInitialBankroll] = useState(0)
+  const [positions, setPositions] = useState<PositionData>({ status: 'loading', rows: [] })
 
   const loadTournaments = useCallback(async (id: string): Promise<Played[]> => {
     const rows: TournamentRow[] = []
@@ -55,6 +60,24 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     return rows.map(fromRow)
   }, [supabase])
 
+  const loadPositions = useCallback(async (id: string) => {
+    const rows: PositionCounts[] = []
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase.from('tracker_position_stats').select(POSITION_COLUMNS).eq('user_id', id)
+        .order('played_on').order('tournament_id').order('position').order('table_size').range(from, from + PAGE - 1)
+      if (error) {
+        const missing = Boolean(error.code && MISSING_TABLE.has(error.code))
+        if (!missing) console.error('[tracker] stats par position', error.message)
+        setPositions({ status: missing ? 'missing' : 'error', rows: [] })
+        return
+      }
+      const page = (data ?? []) as PositionCounts[]
+      rows.push(...page)
+      if (page.length < PAGE) break
+    }
+    setPositions({ status: 'ready', rows })
+  }, [supabase])
+
   useEffect(() => {
     let alive = true
     const load = async () => {
@@ -62,6 +85,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       if (!alive) return
       if (!user) { setStatus('signed-out'); return }
       setUserId(user.id)
+      void loadPositions(user.id).catch(() => { if (alive) setPositions({ status: 'error', rows: [] }) })
       try {
         const [list, sessionsRes, transactionsRes, settingsRes] = await Promise.all([
           loadTournaments(user.id),
@@ -86,7 +110,7 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     }
     void load()
     return () => { alive = false }
-  }, [supabase, loadTournaments])
+  }, [supabase, loadTournaments, loadPositions])
 
   const saveTournaments = useCallback(async (list: readonly Tournament[]) => {
     if (!userId) return SAVE_ERROR
@@ -97,9 +121,10 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
     }
     // Après les tournois (clé étrangère) ; n'échoue jamais, même si la table n'est pas encore créée
     await savePositionStats(supabase, list, userId)
+    void loadPositions(userId).catch(() => setPositions({ status: 'error', rows: [] }))
     try { setTournaments(await loadTournaments(userId)) } catch { return 'Les tournois sont enregistrés. Recharge la page pour les voir.' }
     return null
-  }, [supabase, userId, loadTournaments])
+  }, [supabase, userId, loadTournaments, loadPositions])
 
   const addSession = useCallback(async (session: NewSession) => {
     if (!userId) return SAVE_ERROR
@@ -140,9 +165,9 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
   }, [supabase, userId])
 
   const value = useMemo<TrackerState>(() => ({
-    status, tournaments, sessions, transactions, initialBankroll,
+    status, tournaments, sessions, transactions, initialBankroll, positions,
     saveTournaments, addSession, removeSession, addTransaction, removeTransaction, saveInitialBankroll,
-  }), [status, tournaments, sessions, transactions, initialBankroll, saveTournaments, addSession, removeSession, addTransaction, removeTransaction, saveInitialBankroll])
+  }), [status, tournaments, sessions, transactions, initialBankroll, positions, saveTournaments, addSession, removeSession, addTransaction, removeTransaction, saveInitialBankroll])
 
   return <TrackerContext.Provider value={value}>{children}</TrackerContext.Provider>
 }

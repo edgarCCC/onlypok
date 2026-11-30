@@ -1,6 +1,6 @@
 /* Tracker : tous les calculs affichés, sans React ni réseau. Chaque écran lit ses chiffres ici, donc ils concordent. */
 import { betclicFormat } from './betclic'
-import { cents, type Position, type Room, type TableSize, type Tournament, type TournamentFormat } from './types'
+import { cents, percent, type Position, type Room, type TableSize, type Tournament, type TournamentFormat } from './types'
 import { winamaxFormat } from './winamax'
 
 /** Un tournoi tel qu'il est stocké (table tournament_results). */
@@ -161,7 +161,7 @@ export interface PositionStore {
 
 const POSITION_BATCH = 500
 // PostgREST : table absente du cache de schéma ; Postgres : relation inexistante
-const MISSING_TABLE = new Set(['PGRST205', '42P01'])
+export const MISSING_TABLE = new Set(['PGRST205', '42P01'])
 
 /** Enregistre les stats par position, après les tournois (la clé étrangère l'exige). Upsert sur la clé primaire : atomique par lot.
     Ne fait jamais échouer l'import : tant que sql/tracker-positions.sql n'est pas passé, les positions sont ignorées et journalisées.
@@ -224,6 +224,45 @@ export function filterTournaments(list: readonly Played[], filter: TournamentFil
     && (filter.format === 'all' || item.format === filter.format)
     // Les bornes hautes sont exclues : un tournoi à 5 € est dans « 5 à 20 € »
     && item.buyIn >= band.min && item.buyIn < band.max)
+}
+
+/* ── Somme des stats par position (écran Stats) ───────────────────────────── */
+
+/** Ce que l'écran lit de tracker_position_stats. */
+export type PositionCounts = Pick<PositionStatsRow, 'position' | 'table_size' | 'format' | 'played_on' | 'hands' | 'vpip' | 'pfr' | 'threebet_opp' | 'threebet' | 'steal_opp' | 'steal'>
+export interface PositionFilter { game: Game; tableSize: TableSize | 'all'; period: Period }
+export interface PositionLine {
+  position: Position | 'all'
+  hands: number; vpip: number; pfr: number; threebetOpp: number; threebet: number; stealOpp: number; steal: number
+  /** `null` quand le dénominateur vaut 0 : pas d'occasion, pas de pourcentage. */
+  vpipPct: number | null; pfrPct: number | null; threeBetPct: number | null; stealPct: number | null
+}
+export const POSITIONS: readonly Position[] = ['UTG', 'MP', 'CO', 'BTN', 'SB', 'BB']
+
+function positionLine(position: PositionLine['position'], rows: readonly PositionCounts[]): PositionLine {
+  const sum = (pick: (row: PositionCounts) => number) => rows.reduce((total, row) => total + num(pick(row)), 0)
+  const hands = sum((row) => row.hands)
+  const vpip = sum((row) => row.vpip)
+  const pfr = sum((row) => row.pfr)
+  const threebetOpp = sum((row) => row.threebet_opp)
+  const threebet = sum((row) => row.threebet)
+  const stealOpp = sum((row) => row.steal_opp)
+  const steal = sum((row) => row.steal)
+  return {
+    position, hands, vpip, pfr, threebetOpp, threebet, stealOpp, steal,
+    vpipPct: percent(vpip, hands), pfrPct: percent(pfr, hands), threeBetPct: percent(threebet, threebetOpp), stealPct: percent(steal, stealOpp),
+  }
+}
+
+/** Somme les compteurs par position (dans l'ordre de la table, positions sans main omises) et au total, après filtres. */
+export function sumPositionStats(rows: readonly PositionCounts[], filter: PositionFilter, now: Date): { lines: PositionLine[]; total: PositionLine } {
+  const start = periodStart(filter.period, now)
+  const kept = rows.filter((row) =>
+    (start === null || row.played_on >= start)
+    && (filter.game === 'all' || (filter.game === 'spin') === isSpin(row))
+    && (filter.tableSize === 'all' || row.table_size === filter.tableSize))
+  const lines = POSITIONS.map((position) => positionLine(position, kept.filter((row) => row.position === position))).filter((line) => line.hands > 0)
+  return { lines, total: positionLine('all', kept) }
 }
 
 /* ── Résumé ──────────────────────────────────────────────────────────────── */

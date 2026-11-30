@@ -105,6 +105,35 @@
 .tk-table .cap::first-letter { text-transform: uppercase; }
 a.ui-seg-item { display: inline-flex; align-items: center; text-decoration: none; }
 
+/* Stats par position : barres VPIP (sauge) et PFR (citron) imbriquées, sur une échelle fixe de 0 à 100 %. Pas de vert ni de rouge : ils disent juste ou faux. */
+.tk-table tbody th { padding: var(--space-3); border-bottom: 1px solid var(--border); color: var(--text); font: 600 var(--text-body-dense)/1.5 var(--font-text); letter-spacing: 0; text-transform: none; }
+.tk-table tbody th abbr { text-decoration: none; cursor: help; }
+.tk-occ { display: block; color: var(--text-3); font-size: 11px; }
+.tk-bars { --vpip: #6E7364; --pfr: var(--accent); display: grid; gap: var(--space-2); min-width: 0; }
+.tk-bars-legend { display: flex; gap: var(--space-4); color: var(--text-2); font-size: var(--text-label); }
+.tk-bars-legend span { display: inline-flex; align-items: center; gap: var(--space-2); }
+.tk-swatch { width: 10px; height: 10px; border-radius: 3px; }
+.tk-swatch.is-vpip, .tk-bar.is-vpip { background: var(--vpip); }
+.tk-swatch.is-pfr, .tk-bar.is-pfr { background: var(--pfr); }
+.tk-bars-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.tk-bars-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) 104px; align-items: center; gap: var(--space-3); }
+.tk-bars-pos { font-weight: 600; font-size: var(--text-label); }
+.tk-bars-track { position: relative; height: 14px; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px 25%); }
+.tk-bar { position: absolute; top: 0; bottom: 0; left: 0; max-width: 100%; border-radius: 0 4px 4px 0; }
+.tk-bars-row[data-low] .tk-bar { opacity: .45; }
+.tk-bars-val { display: flex; justify-content: space-between; gap: var(--space-2); color: var(--text); font-size: var(--text-label); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tk-bars-val span { color: var(--text-2); }
+.tk-bars-axis { color: var(--text-3); font-size: 11px; }
+.tk-bars-ticks { position: relative; height: 1.4em; }
+.tk-bars-ticks > span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.tk-bars-ticks > span:first-child { transform: none; }
+.tk-bars-ticks > span:last-child { transform: translateX(-100%); }
+@media (max-width: 559px) {
+  .tk-bars-row { grid-template-columns: 36px minmax(0, 1fr) 92px; gap: var(--space-2); }
+  .tk-bars-ticks > span:nth-child(even) { display: none; }
+  .tk-pos-table th, .tk-pos-table td { padding-inline: var(--space-2); }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .tk-tab:hover, .tk-more:hover { color: var(--text); }
   .tk-drop:hover { border-color: var(--text-3); }

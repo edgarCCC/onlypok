@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
-  NO_FILTER, breakdown, byBuyIn, byMonth, byWeekday, computeBankroll, filterTournaments, finishes, fromRow, periodStart, profitCurve, recentResults, savePositionStats, splitNewAndKnown, summarize, swings, toPositionRows, toRow,
-  type CashSession, type Played, type TournamentRow, type Transaction,
+  NO_FILTER, breakdown, byBuyIn, byMonth, byWeekday, computeBankroll, filterTournaments, finishes, fromRow, periodStart, profitCurve, recentResults, savePositionStats, splitNewAndKnown, sumPositionStats, summarize, swings, toPositionRows, toRow,
+  type CashSession, type PositionCounts, type Played, type TournamentRow, type Transaction,
 } from '../../lib/tracker/stats'
 import type { Tournament } from '../../lib/tracker/types'
 
@@ -250,5 +250,44 @@ test.describe('Tracker : stats par position à l’import', () => {
     try {
       await expect(savePositionStats(broken, [tournament], 'user-1')).resolves.toBeUndefined()
     } finally { console.error = original }
+  })
+})
+
+test.describe('Tracker : somme des stats par position', () => {
+  const counts = (over: Partial<PositionCounts>): PositionCounts => ({
+    position: 'BTN', table_size: 'full', format: 'classic', played_on: '2026-11-10', hands: 10, vpip: 4, pfr: 3, threebet_opp: 2, threebet: 1, steal_opp: 5, steal: 2, ...over,
+  })
+  const ALL = { game: 'all', tableSize: 'all', period: 'all' } as const
+
+  test('les compteurs s’additionnent par position, dans l’ordre de la table, avec un total', () => {
+    const { lines, total } = sumPositionStats([
+      counts({ position: 'BB', hands: 30, vpip: 9, pfr: 3, steal_opp: 0, steal: 0 }),
+      counts({ hands: 10, vpip: 4, pfr: 3 }),
+      counts({ hands: 30, vpip: 11, pfr: 9, threebet_opp: 4, threebet: 2, steal_opp: 15, steal: 8 }),
+      counts({ position: 'UTG', hands: 20, vpip: 2, pfr: 2, threebet_opp: 0, threebet: 0, steal_opp: 0, steal: 0 }),
+    ], ALL, NOW)
+    expect(lines.map((line) => line.position)).toEqual(['UTG', 'BTN', 'BB'])
+    expect(lines[1]).toMatchObject({ hands: 40, vpip: 15, pfr: 12, threebetOpp: 6, threebet: 3, stealOpp: 20, steal: 10, vpipPct: 37.5, pfrPct: 30, threeBetPct: 50, stealPct: 50 })
+    expect(total).toMatchObject({ position: 'all', hands: 90, vpip: 26, pfr: 17, vpipPct: 28.9, pfrPct: 18.9 })
+  })
+
+  test('un dénominateur à zéro donne null, jamais 0 %', () => {
+    const { lines, total } = sumPositionStats([counts({ position: 'UTG', threebet_opp: 0, threebet: 0, steal_opp: 0, steal: 0 })], ALL, NOW)
+    expect(lines[0]).toMatchObject({ threeBetPct: null, stealPct: null, vpipPct: 40 })
+    expect(sumPositionStats([], ALL, NOW)).toEqual({ lines: [], total: expect.objectContaining({ hands: 0, vpipPct: null, pfrPct: null, threeBetPct: null, stealPct: null }) })
+    expect(total.stealPct).toBeNull()
+  })
+
+  test('filtres : genre de partie, taille de table, période', () => {
+    const rows = [
+      counts({ hands: 10 }),
+      counts({ format: 'spin_rush', table_size: 'short', hands: 20 }),
+      counts({ format: 'ko', table_size: 'hu', hands: 40, played_on: '2026-09-01' }),
+    ]
+    expect(sumPositionStats(rows, { ...ALL, game: 'spin' }, NOW).total.hands).toBe(20)
+    expect(sumPositionStats(rows, { ...ALL, game: 'mtt' }, NOW).total.hands).toBe(50)
+    expect(sumPositionStats(rows, { ...ALL, tableSize: 'hu' }, NOW).total.hands).toBe(40)
+    expect(sumPositionStats(rows, { ...ALL, period: '30d' }, NOW).total.hands).toBe(30)
+    expect(sumPositionStats(rows, { game: 'mtt', tableSize: 'full', period: '7d' }, NOW).total.hands).toBe(10)
   })
 })
