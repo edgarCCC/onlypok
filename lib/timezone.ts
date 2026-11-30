@@ -5,10 +5,9 @@
 
 export const DEFAULT_COACH_TIMEZONE = 'Europe/Paris'
 
-/* Délai (heures) laissé au coach pour accepter ou refuser une demande.
-   Source unique, importable côté client comme côté serveur (emails, planning élève).
-   Purement informatif : aucune expiration automatique n'existe à ce jour. */
-export const COACH_APPROVAL_HOURS = 48
+/* Délai (heures) laissé au coach pour accepter ou refuser une demande (emails, planning élève).
+   Alias de REQUEST_TTL_HOURS : passé ce délai, /api/cron/expire-requests rembourse la séance. */
+export { REQUEST_TTL_HOURS as COACH_APPROVAL_HOURS } from './requests/expiry'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 3600_000

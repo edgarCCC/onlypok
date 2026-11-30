@@ -1,0 +1,24 @@
+name: Expiration des demandes
+
+# Toutes les heures : les demandes de coaching sans réponse depuis 48 h expirent et sont remboursées.
+# Secrets du dépôt : APP_URL (ex. https://onlypok.com, sans / final) et CRON_SECRET (même valeur que sur Vercel).
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: expire-requests
+
+jobs:
+  expire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Appeler la route
+        run: curl -fsS --max-time 240 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/cron/expire-requests"
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}

@@ -1,6 +1,7 @@
 import Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { sendCoachNewBookingEmail, sendStudentBookingAcceptedEmail } from '@/lib/email'
+import { sendAdminAlertEmail, sendCoachNewBookingEmail, sendStudentBookingAcceptedEmail } from '@/lib/email'
+import { REQUEST_TTL_HOURS } from '@/lib/requests/expiry'
 
 /* Jitsi Meet — repli gratuit sans clé API, nom de room non devinable */
 export function createMeetingUrl(bookingId: string): string {
@@ -162,8 +163,8 @@ export async function ensureCoachingBookings(
         firstStatus === 'scheduled'
           ? `${studentName} a réservé "${formTitle}" — créneau confirmé automatiquement, retrouve le lien visio dans ton espace.`
           : firstStatus === 'pending_coach_approval'
-            ? `${studentName} a réservé "${formTitle}" et propose un créneau. Acceptez ou refusez dans 48h.`
-            : `${studentName} a réservé "${formTitle}". Acceptez ou refusez dans 48h.`
+            ? `${studentName} a réservé "${formTitle}" et propose un créneau. Acceptez ou refusez dans ${REQUEST_TTL_HOURS} h.`
+            : `${studentName} a réservé "${formTitle}". Acceptez ou refusez dans ${REQUEST_TTL_HOURS} h.`
       await admin.from('notifications').insert({
         user_id: coachId,
         type:    firstStatus === 'scheduled' ? 'booking_accepted' : 'new_request',
@@ -247,7 +248,12 @@ export type DeclinePaymentResult =
 
 const isActiveRefund = (r: Stripe.Refund): boolean => r.status !== 'failed' && r.status !== 'canceled'
 
+/* Refus du coach, ou demande restée sans réponse (lib/requests/expiry.ts) : même remboursement. */
+export type ReleaseReason = 'declined_by_coach' | 'expired'
+const RELEASE_KEY_PREFIX: Record<ReleaseReason, string> = { declined_by_coach: 'decline', expired: 'expire' }
+
 /* ─── Remboursement quand le coach refuse une session ────────────────────────
+   Sert aussi à l'expiration d'une demande (reason 'expired', clé expire-<id>).
    Le paiement est capturé à l'achat (décision X6) ; toutes les sessions d'un
    pack partagent UN SEUL PaymentIntent. On rembourse la part de CETTE session
    (montant / nb de sessions du pack : tout pour une séance seule), bornée au
@@ -259,6 +265,7 @@ export async function releaseDeclinedBookingPayment(
   admin: SupabaseClient,
   stripe: Stripe,
   booking: { id: string; stripe_payment_intent_id: string | null },
+  reason: ReleaseReason = 'declined_by_coach',
 ): Promise<DeclinePaymentResult> {
   const piId = booking.stripe_payment_intent_id
   if (!piId) return { ok: true, mode: 'none' }
@@ -276,8 +283,13 @@ export async function releaseDeclinedBookingPayment(
     return { ok: false, error: `Lecture Stripe impossible : ${(err as Error).message}` }
   }
 
+  // Jamais encaissé : rien à rendre. Sinon, un nouvel essai échouerait à chaque passage.
+  if (pi.status === 'canceled') return { ok: true, mode: 'none' }
   if (pi.status !== 'succeeded') {
-    return { ok: false, error: `Paiement dans un état inattendu (${pi.status})` }
+    const error = `Paiement dans un état inattendu (${pi.status})`
+    console.error('[bookings] remboursement impossible', { booking_id: booking.id, payment_intent: piId, status: pi.status, reason })
+    await sendAdminAlertEmail({ subject: 'Remboursement de séance bloqué', details: { booking_id: booking.id, payment_intent: piId, statut: pi.status, motif: reason } })
+    return { ok: false, error }
   }
   if (refunds.some(r => r.metadata?.booking_id === booking.id)) {
     return { ok: true, mode: 'refunded', refundedCents: 0, already: true }
@@ -290,7 +302,7 @@ export async function releaseDeclinedBookingPayment(
   if (countError) return { ok: false, error: `Comptage des séances impossible : ${countError.message}` }
   const sessionsCount = Math.max(count ?? 1, 1)
 
-  const declinedBefore = refunds.filter(r => r.metadata?.reason === 'declined_by_coach').length
+  const declinedBefore = refunds.filter(r => r.metadata?.reason === 'declined_by_coach' || r.metadata?.reason === 'expired').length
   const charge      = pi.latest_charge as Stripe.Charge | null
   const refundable  = pi.amount_received - (charge?.amount_refunded ?? 0)
   const amount      = declinedBefore >= sessionsCount - 1
@@ -301,8 +313,8 @@ export async function releaseDeclinedBookingPayment(
   let refund: Stripe.Refund
   try {
     refund = await stripe.refunds.create(
-      { payment_intent: piId, amount, metadata: { booking_id: booking.id, reason: 'declined_by_coach' } },
-      { idempotencyKey: `decline-${booking.id}` },
+      { payment_intent: piId, amount, metadata: { booking_id: booking.id, reason } },
+      { idempotencyKey: `${RELEASE_KEY_PREFIX[reason]}-${booking.id}` },
     )
   } catch (err) {
     return { ok: false, error: `Remboursement Stripe échoué : ${(err as Error).message}` }
@@ -324,7 +336,7 @@ export async function isBookingRefunded(stripe: Stripe, piId: string, bookingId:
 /* Séances remboursées hors refus du coach (tableau de bord Stripe, webhook
    charge.refunded). Statut 'refunded' : hors de l'index unique des créneaux
    (sql/bookings-slot-unique.sql ne couvre que scheduled/pending_coach_approval),
-   le créneau redevient libre. Idempotent : une séance déjà refusée ou
+   le créneau redevient libre. Idempotent : une séance déjà refusée, expirée ou
    remboursée n'est pas touchée. */
 export async function markBookingsRefunded(
   admin: SupabaseClient,
@@ -334,7 +346,7 @@ export async function markBookingsRefunded(
   const { data, error } = await admin.from('bookings')
     .update({ status: 'refunded' })
     .in('id', [...bookingIds])
-    .not('status', 'in', '(declined_by_coach,refunded)')
+    .not('status', 'in', '(declined_by_coach,expired,refunded)')
     .select('id')
   if (error) return { error: { message: error.message, code: error.code }, updated: [] }
   return { error: null, updated: (data ?? []).map(r => r.id as string) }

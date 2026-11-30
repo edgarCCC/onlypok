@@ -71,7 +71,16 @@ function fmtDT(iso: string) {
   return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} (${shortTimeZoneName(d, getLocalTimeZone())})`
 }
 
+/* expired / refunded : argent rendu, affichées dans l'historique */
+const STUDENT_BOOKING_STATUSES = ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed', 'expired', 'refunded']
+const MONEY_RETURNED_LABEL: Record<string, string> = { expired: 'Expirée — remboursée', refunded: 'Remboursée' }
+
 function StatusBadge({ status }: { status: string }) {
+  if (MONEY_RETURNED_LABEL[status]) return (
+    <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--text) 6%, transparent)', color: SILVER, border: '1px solid color-mix(in srgb, var(--text) 14%, transparent)' }}>
+      <AlertCircle size={9} /> {MONEY_RETURNED_LABEL[status]}
+    </span>
+  )
   if (status === 'pending_coach_approval') return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)' }}>
       <Clock size={9} /> En attente du coach
@@ -146,7 +155,7 @@ function Dashboard() {
         .from('bookings')
         .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id, meeting_url')
         .eq('student_id', user.id)
-        .in('status', ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed'])
+        .in('status', STUDENT_BOOKING_STATUSES)
         .order('created_at', { ascending: false })
 
 // If meeting_url column doesn't exist yet, retry without it
@@ -156,7 +165,7 @@ function Dashboard() {
           .from('bookings')
           .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id')
           .eq('student_id', user.id)
-          .in('status', ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed'])
+          .in('status', STUDENT_BOOKING_STATUSES)
           .order('created_at', { ascending: false })
         bRows = (fallback.data ?? []) as any[]
       }
@@ -211,14 +220,14 @@ function Dashboard() {
             .from('bookings')
             .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id, meeting_url')
             .eq('student_id', user.id)
-            .in('status', ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed'])
+            .in('status', STUDENT_BOOKING_STATUSES)
             .order('created_at', { ascending: false })
           if (r2.error?.code === '42703') {
             r2 = await supabase
               .from('bookings')
               .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id')
               .eq('student_id', user.id)
-              .in('status', ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed'])
+              .in('status', STUDENT_BOOKING_STATUSES)
               .order('created_at', { ascending: false })
           }
           if (r2.data) bRows = r2.data
@@ -273,7 +282,8 @@ function Dashboard() {
   const upcoming    = scheduled.filter(b => !!b.scheduled_at && new Date(b.scheduled_at) > now)
   const pastSched   = scheduled.filter(b => !b.scheduled_at || new Date(b.scheduled_at) <= now)
   const completed   = bookings.filter(b => b.status === 'completed')
-  const pastAll     = [...pastSched, ...completed].sort((a, b) =>
+  const returned    = bookings.filter(b => !!MONEY_RETURNED_LABEL[b.status])
+  const pastAll     = [...pastSched, ...completed, ...returned].sort((a, b) =>
     (b.scheduled_at ?? '').localeCompare(a.scheduled_at ?? '')
   )
 
@@ -343,7 +353,7 @@ function Dashboard() {
                           : 'Créneau proposé'}
                       </p>
                       <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--text-3)' }}>
-                        Paiement retenu · le coach a {COACH_APPROVAL_HOURS} h pour confirmer. En cas de refus, tu es remboursé.
+                        Paiement retenu · le coach a {COACH_APPROVAL_HOURS} h pour confirmer. En cas de refus ou sans réponse, tu es remboursé.
                       </p>
                     </div>
                     <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)', whiteSpace: 'nowrap' }}>
@@ -513,14 +523,14 @@ function Dashboard() {
                         {b.scheduled_at && <> · <span style={{ color: SILVER }}>{fmtDT(b.scheduled_at)}</span></>}
                       </span>
                     </div>
-                    <button
+                    {!MONEY_RETURNED_LABEL[b.status] && <button
                       onClick={() => router.push(`/coaching/${b.id}`)}
                       style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, background: `color-mix(in srgb, ${PURPLE} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${PURPLE} 19%, transparent)`, color: PURPLE, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'border-color 0.15s' }}
                       onMouseEnter={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 33%, transparent)`)}
                       onMouseLeave={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 19%, transparent)`)}
                     >
                       <FileText size={12} /> Notes
-                    </button>
+                    </button>}
                   </div>
                 </Card>
               ))}
@@ -681,7 +691,7 @@ function SlotPicker() {
           {selSlot && <> ({shortTimeZoneName(selSlot, getLocalTimeZone())})</>}.
         </p>
         <p style={{ color: SILVER, fontSize: 14, lineHeight: 1.6, marginBottom: 28 }}>
-          Le coach a <strong style={{ color: AMBER }}>{COACH_APPROVAL_HOURS} h</strong> pour confirmer. Tu recevras une notification dès sa réponse ; en cas de refus, tu es remboursé.
+          Le coach a <strong style={{ color: AMBER }}>{COACH_APPROVAL_HOURS} h</strong> pour confirmer. Tu recevras une notification dès sa réponse ; en cas de refus ou sans réponse, tu es remboursé.
         </p>
         <button onClick={() => router.push('/schedule')} style={{ padding: '12px 28px', background: `${PURPLE}`, border: 'none', borderRadius: 10, color: 'var(--on-brand)', fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
           Voir mon planning

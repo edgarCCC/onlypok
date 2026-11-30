@@ -27,6 +27,10 @@ export async function POST(req: NextRequest) {
     .single()
 
   if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
+  // Créneau dépassé : la demande expire et sera remboursée (cron expire-requests)
+  if (booking.scheduled_at && new Date(booking.scheduled_at).getTime() < Date.now()) {
+    return NextResponse.json({ error: 'Ce créneau est déjà passé' }, { status: 409 })
+  }
 
   /* Paiement capturé à l'achat (décision X6) : accepter ne capture rien. On
      vérifie seulement qu'il est bien encaissé et que CETTE séance n'a pas été
