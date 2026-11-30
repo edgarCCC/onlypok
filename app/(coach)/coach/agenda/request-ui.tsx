@@ -20,7 +20,7 @@ export const GREEN  = 'var(--gain)'
 export const RED    = 'var(--error)'
 
 /* ── Types ──────────────────────────────────────────────────── */
-export type BookingStatus = 'pending_coach_approval' | 'paid_pending_schedule' | 'scheduled' | 'completed' | 'declined_by_coach' | 'refunded' | 'expired'
+export type BookingStatus = 'pending_coach_approval' | 'paid_pending_schedule' | 'scheduled' | 'completed' | 'declined_by_coach' | 'refunded' | 'expired' | 'cancelled_by_coach' | 'cancelled_late'
 
 export type StudentLite = {
   id: string
@@ -95,14 +95,24 @@ export function Toast({ toast }: { toast: { kind: 'success' | 'error'; text: str
   )
 }
 
-/* ── Decline confirmation modal ─────────────────────────────── */
+/* ── Confirmation modal (refus d'une demande, annulation d'une séance) ── */
 export function DeclineModal({
   booking, onCancel, onConfirm, loading,
+  title = 'Refuser cette demande\u00a0?',
+  lead = 'Tu es sur le point de refuser la demande de',
+  note = 'L\u2019élève sera remboursé automatiquement. Cette action est irréversible.',
+  confirmLabel = 'Oui, refuser et rembourser',
+  backLabel = 'Annuler',
 }: {
   booking: Booking
   onCancel: () => void
   onConfirm: () => void
   loading: boolean
+  title?: string
+  lead?: string
+  note?: string
+  confirmLabel?: string
+  backLabel?: string
 }) {
   const name = booking.student?.username ?? 'cet élève'
   return (
@@ -131,14 +141,14 @@ export function DeclineModal({
           <AlertTriangle size={20} color={RED} />
         </div>
         <h3 style={{ fontSize: 17, fontWeight: 800, color: CREAM, marginBottom: 10, letterSpacing: '-0.3px' }}>
-          Refuser cette demande&nbsp;?
+          {title}
         </h3>
         <p style={{ fontSize: 13, color: SILVER, lineHeight: 1.6, marginBottom: 6 }}>
-          Tu es sur le point de refuser la demande de
+          {lead}
         </p>
         <p style={{ fontSize: 14, fontWeight: 700, color: CREAM, marginBottom: 10 }}>{name}</p>
         <p style={{ fontSize: 12, color: 'color-mix(in srgb, var(--error) 70%, transparent)', marginBottom: 24 }}>
-          L&apos;élève sera remboursé automatiquement. Cette action est irréversible.
+          {note}
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button
@@ -156,7 +166,7 @@ export function DeclineModal({
               ? <span style={{ width: 14, height: 14, borderRadius: '50%', border: `2px solid color-mix(in srgb, ${RED} 33%, transparent)`, borderTopColor: RED, animation: 'op-spin 0.7s linear infinite' }} />
               : <X size={15} />
             }
-            Oui, refuser et rembourser
+            {confirmLabel}
           </button>
           <button
             onClick={onCancel}
@@ -168,7 +178,7 @@ export function DeclineModal({
               cursor: loading ? 'not-allowed' : 'pointer',
             }}
           >
-            Annuler
+            {backLabel}
           </button>
         </div>
       </div>
@@ -186,6 +196,8 @@ export function StatusPill({ status }: { status: BookingStatus }) {
     declined_by_coach:      { label: 'Refusée',        color: RED,    bg: `color-mix(in srgb, ${RED} 7%, transparent)`    },
     refunded:               { label: 'Remboursée',     color: SILVER, bg: 'color-mix(in srgb, var(--brand) 6%, transparent)' },
     expired:                { label: 'Expirée',        color: SILVER, bg: 'color-mix(in srgb, var(--brand) 6%, transparent)' },
+    cancelled_by_coach:     { label: 'Annulée, remboursée', color: RED, bg: `color-mix(in srgb, ${RED} 7%, transparent)` },
+    cancelled_late:         { label: 'Annulée, due',   color: SILVER, bg: 'color-mix(in srgb, var(--brand) 6%, transparent)' },
   }
   const c = cfg[status] ?? { label: status, color: SILVER, bg: 'color-mix(in srgb, var(--brand) 6%, transparent)' }
   return (

@@ -131,7 +131,7 @@ export default function StudentDashboard() {
           supabase.from('bookings')
             .select('id, scheduled_at, status, coach_id, formation_id')
             .eq('student_id', uid)
-            .in('status', ['paid_pending_schedule', 'scheduled', 'completed'])
+            .in('status', ['paid_pending_schedule', 'scheduled', 'completed', 'cancelled_late'])
             .order('scheduled_at', { ascending: true })
             .limit(20),
           readOwned(),

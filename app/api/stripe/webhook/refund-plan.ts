@@ -5,7 +5,7 @@ export type RefundLite = { id: string; status: string | null; metadata?: Record<
 export type BookingLite = { id: string; status: string | null }
 
 /* Séances dont l'argent est déjà rendu : on n'y touche plus. */
-const MONEY_RETURNED = new Set(['declined_by_coach', 'expired', 'refunded'])
+const MONEY_RETURNED = new Set(['declined_by_coach', 'expired', 'refunded', 'cancelled_by_coach'])
 /* Posé sur un refund déjà signalé à l'admin : rejouer l'événement ne renvoie pas l'alerte. */
 export const ALERTED_KEY = 'onlypok_alerted'
 

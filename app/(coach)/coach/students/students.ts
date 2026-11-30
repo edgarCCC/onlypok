@@ -81,5 +81,5 @@ export function searchStudents(students: readonly Student[], query: string): Stu
 
 export const SESSION_STATUS: Record<string, string> = {
   scheduled: 'Planifiée', completed: 'Terminée', pending_coach_approval: 'À valider', paid_pending_schedule: 'Créneau à choisir',
-  refunded: 'Remboursée', expired: 'Expirée',
+  refunded: 'Remboursée', expired: 'Expirée', cancelled_late: 'Annulée tard (due)', cancelled_by_coach: 'Annulée par toi',
 }

@@ -7,6 +7,7 @@ import { fetchTakenSlots } from '../formations/[id]/shared'
 import { generateWeeklySlots, timeZoneNotice, shortTimeZoneName, getLocalTimeZone, DEFAULT_COACH_TIMEZONE, COACH_APPROVAL_HOURS } from '@/lib/timezone'
 import { isPackExpired, packAnchorSessionId, packValidUntil } from '@/lib/packs'
 import { MIN_LEAD_MINUTES } from '@/lib/slots'
+import { CANCEL_FREE_HOURS, cancellationOutcome, type CancellationOutcome, type ConfirmableOutcome } from '@/lib/requests/cancel'
 import {
   Calendar, Clock, CheckCircle, AlertCircle, ChevronLeft, ChevronRight,
   Loader2, BookOpen, Video, Zap, ArrowRight, CalendarDays, ChevronDown, Link2, User, FileText,
@@ -72,14 +73,97 @@ function fmtDT(iso: string) {
   return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} (${shortTimeZoneName(d, getLocalTimeZone())})`
 }
 
-/* expired / refunded : argent rendu, affichées dans l'historique */
-const STUDENT_BOOKING_STATUSES = ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed', 'expired', 'refunded']
-const MONEY_RETURNED_LABEL: Record<string, string> = { expired: 'Expirée — remboursée', refunded: 'Remboursée' }
+/* Séances closes sans être jouées, affichées dans l'historique : argent rendu (expirée,
+   remboursée, annulée par le coach) ou séance due (annulée par l'élève à moins de 24 h). */
+const STUDENT_BOOKING_STATUSES = ['pending_coach_approval', 'paid_pending_schedule', 'scheduled', 'completed', 'expired', 'refunded', 'cancelled_by_coach', 'cancelled_late']
+const CLOSED_LABEL: Record<string, string> = {
+  expired: 'Expirée — remboursée',
+  refunded: 'Remboursée',
+  cancelled_by_coach: 'Annulée par le coach — remboursée',
+  cancelled_late: `Annulée à moins de ${CANCEL_FREE_HOURS} h — due`,
+}
+
+/* Annulation par l'élève (F1) : l'issue est affichée AVANT confirmation et renvoyée au serveur,
+   qui refuse si elle a changé entre-temps (passage sous les 24 h). */
+const CANCEL_COPY: Record<ConfirmableOutcome, { title: string; detail: string }> = {
+  recredit: { title: 'Tu pourras rechoisir un créneau.', detail: 'La séance repasse dans « À planifier », sans frais. Le créneau est libéré.' },
+  late: { title: `Moins de ${CANCEL_FREE_HOURS} h : la séance est due.`, detail: 'Elle ne sera ni remboursée ni recréditée.' },
+  expired_refund: { title: 'Ton pack a expiré : la demande sera annulée et remboursée.', detail: 'Le remboursement arrive sous 5 à 10 jours ouvrés.' },
+}
+const isConfirmable = (o: unknown): o is ConfirmableOutcome => o === 'recredit' || o === 'late' || o === 'expired_refund'
+
+function CancelSession({ booking, packExpired, onDone }: { booking: Booking; packExpired: boolean; onDone: (outcome: ConfirmableOutcome) => void }) {
+  const [outcome, setOutcome] = useState<CancellationOutcome | null>(null)
+  const [busy, setBusy]       = useState(false)
+  const [error, setError]     = useState<string | null>(null)
+
+  const open = () => {
+    setError(null)
+    setOutcome(cancellationOutcome({ actor: 'student', status: booking.status, scheduledAt: booking.scheduled_at, packExpired }, new Date()))
+  }
+
+  const confirm = async () => {
+    if (!isConfirmable(outcome)) return
+    setBusy(true); setError(null)
+    try {
+      const res  = await fetch('/api/bookings/cancel', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ booking_id: booking.id, expected: outcome }),
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok) { onDone(isConfirmable(json.outcome) ? json.outcome : outcome); return }
+      // L'issue a changé (passage sous les 24 h) : on affiche la nouvelle avant une seconde confirmation.
+      if ((json.code === 'outcome_changed' || json.code === 'pack_expired') && typeof json.outcome === 'string') setOutcome(json.outcome as CancellationOutcome)
+      setError(json.error ?? 'Annulation impossible, réessaie.')
+    } catch {
+      setError('Connexion perdue, réessaie.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!outcome) return (
+    <button type="button" onClick={open} className="op-cancel-btn"
+      style={{ padding: '7px 14px', borderRadius: 8, background: 'transparent', border: '1px solid color-mix(in srgb, var(--error) 25%, transparent)', color: 'var(--error)', fontSize: 12, fontWeight: 600, cursor: 'pointer', flexShrink: 0 }}>
+      Annuler
+    </button>
+  )
+
+  const copy = isConfirmable(outcome) ? CANCEL_COPY[outcome] : null
+  return (
+    <div role="group" aria-label="Annuler la séance" className="op-cancel-panel"
+      style={{ width: '100%', marginTop: 12, padding: '12px 14px', borderRadius: 10, background: `color-mix(in srgb, ${outcome === 'late' ? 'var(--error)' : 'var(--brand)'} 5%, transparent)`, border: `1px solid color-mix(in srgb, ${outcome === 'late' ? 'var(--error)' : 'var(--brand)'} 18%, transparent)` }}>
+      {copy
+        ? <>
+            <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: outcome === 'late' ? 'var(--error)' : CREAM }}>{copy.title}</p>
+            <p style={{ margin: '3px 0 0', fontSize: 12, color: SILVER }}>{copy.detail}</p>
+          </>
+        : <p style={{ margin: 0, fontSize: 13, color: SILVER }}>
+            {outcome === 'pack_expired' ? 'Ton pack a expiré, cette séance ne peut plus être recréditée.' : 'Cette séance ne peut plus être annulée.'}
+          </p>}
+      {error && <p role="alert" style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--error)' }}>{error}</p>}
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
+        <button type="button" onClick={() => setOutcome(null)} disabled={busy} className="op-cancel-btn"
+          style={{ padding: '8px 14px', borderRadius: 8, background: 'transparent', border: '1px solid color-mix(in srgb, var(--text) 14%, transparent)', color: SILVER, fontSize: 12, fontWeight: 600, cursor: busy ? 'not-allowed' : 'pointer' }}>
+          Garder la séance
+        </button>
+        {copy && (
+          <button type="button" onClick={confirm} disabled={busy} aria-busy={busy} className="op-cancel-btn"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 8, background: 'color-mix(in srgb, var(--error) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--error) 30%, transparent)', color: 'var(--error)', fontSize: 12, fontWeight: 700, cursor: busy ? 'wait' : 'pointer' }}>
+            {busy && <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />}
+            Confirmer l&apos;annulation
+          </button>
+        )}
+      </div>
+      <style>{`.op-cancel-btn{transition:transform 160ms var(--ease-out),background 150ms ease}.op-cancel-btn:active:not(:disabled){transform:scale(0.97)}@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}`}</style>
+    </div>
+  )
+}
 
 function StatusBadge({ status }: { status: string }) {
-  if (MONEY_RETURNED_LABEL[status]) return (
+  if (CLOSED_LABEL[status]) return (
     <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--text) 6%, transparent)', color: SILVER, border: '1px solid color-mix(in srgb, var(--text) 14%, transparent)' }}>
-      <AlertCircle size={9} /> {MONEY_RETURNED_LABEL[status]}
+      <AlertCircle size={9} /> {CLOSED_LABEL[status]}
     </span>
   )
   if (status === 'pending_coach_approval') return (
@@ -276,6 +360,11 @@ function Dashboard() {
     </div>
   )
 
+  /* Après annulation : recréditée → « À planifier », due → historique. */
+  const applyCancel = (id: string, outcome: ConfirmableOutcome) => setBookings(prev => prev.map(b => b.id !== id ? b
+    : outcome === 'recredit' ? { ...b, status: 'paid_pending_schedule', scheduled_at: null, meeting_url: null }
+    : { ...b, status: outcome === 'late' ? 'cancelled_late' : 'expired' }))
+
   const now         = new Date()
   const awaiting    = bookings.filter(b => b.status === 'pending_coach_approval')
   const pending     = bookings.filter(b => b.status === 'paid_pending_schedule')
@@ -287,7 +376,7 @@ function Dashboard() {
   const upcoming    = scheduled.filter(b => !!b.scheduled_at && new Date(b.scheduled_at) > now)
   const pastSched   = scheduled.filter(b => !b.scheduled_at || new Date(b.scheduled_at) <= now)
   const completed   = bookings.filter(b => b.status === 'completed')
-  const returned    = bookings.filter(b => !!MONEY_RETURNED_LABEL[b.status])
+  const returned    = bookings.filter(b => !!CLOSED_LABEL[b.status])
   const pastAll     = [...pastSched, ...completed, ...returned].sort((a, b) =>
     (b.scheduled_at ?? '').localeCompare(a.scheduled_at ?? '')
   )
@@ -364,6 +453,9 @@ function Dashboard() {
                     <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)', whiteSpace: 'nowrap' }}>
                       En attente
                     </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                    <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
                   </div>
                 </Card>
               ))}
@@ -509,6 +601,11 @@ function Dashboard() {
                               )}
                             </div>
                           )}
+                          {!isPastSession && (
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                              <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
+                            </div>
+                          )}
                         </div>
                       )
                     })()}
@@ -540,7 +637,7 @@ function Dashboard() {
                         {b.scheduled_at && <> · <span style={{ color: SILVER }}>{fmtDT(b.scheduled_at)}</span></>}
                       </span>
                     </div>
-                    {!MONEY_RETURNED_LABEL[b.status] && <button
+                    {!CLOSED_LABEL[b.status] && <button
                       onClick={() => router.push(`/coaching/${b.id}`)}
                       style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, background: `color-mix(in srgb, ${PURPLE} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${PURPLE} 19%, transparent)`, color: PURPLE, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'border-color 0.15s' }}
                       onMouseEnter={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 33%, transparent)`)}

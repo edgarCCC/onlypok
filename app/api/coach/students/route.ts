@@ -38,7 +38,7 @@ export async function GET() {
       .from('bookings')
       .select('id, created_at, scheduled_at, status, pack_index, student_id, formation_id, formations(id, title)')
       .eq('coach_id', user.id)
-      .in('status', ['paid_pending_schedule', 'pending_coach_approval', 'scheduled', 'completed'])
+      .in('status', ['paid_pending_schedule', 'pending_coach_approval', 'scheduled', 'completed', 'cancelled_late'])
       .order('scheduled_at', { ascending: false }),
   ])
 

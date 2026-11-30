@@ -248,9 +248,11 @@ export type DeclinePaymentResult =
 
 const isActiveRefund = (r: Stripe.Refund): boolean => r.status !== 'failed' && r.status !== 'canceled'
 
-/* Refus du coach, ou demande restée sans réponse (lib/requests/expiry.ts) : même remboursement. */
-export type ReleaseReason = 'declined_by_coach' | 'expired'
-const RELEASE_KEY_PREFIX: Record<ReleaseReason, string> = { declined_by_coach: 'decline', expired: 'expire' }
+/* Refus du coach, demande restée sans réponse (lib/requests/expiry.ts) ou séance confirmée
+   annulée par le coach (lib/requests/cancel.ts) : même remboursement. */
+export type ReleaseReason = 'declined_by_coach' | 'expired' | 'cancelled_by_coach'
+const RELEASE_KEY_PREFIX: Record<ReleaseReason, string> = { declined_by_coach: 'decline', expired: 'expire', cancelled_by_coach: 'cancel' }
+const RELEASE_REASONS = new Set<string>(Object.keys(RELEASE_KEY_PREFIX))
 
 /* ─── Remboursement quand le coach refuse une session ────────────────────────
    Sert aussi à l'expiration d'une demande (reason 'expired', clé expire-<id>).
@@ -302,7 +304,7 @@ export async function releaseDeclinedBookingPayment(
   if (countError) return { ok: false, error: `Comptage des séances impossible : ${countError.message}` }
   const sessionsCount = Math.max(count ?? 1, 1)
 
-  const declinedBefore = refunds.filter(r => r.metadata?.reason === 'declined_by_coach' || r.metadata?.reason === 'expired').length
+  const declinedBefore = refunds.filter(r => RELEASE_REASONS.has(r.metadata?.reason ?? '')).length
   const charge      = pi.latest_charge as Stripe.Charge | null
   const refundable  = pi.amount_received - (charge?.amount_refunded ?? 0)
   const amount      = declinedBefore >= sessionsCount - 1
@@ -337,7 +339,7 @@ export async function isBookingRefunded(stripe: Stripe, piId: string, bookingId:
    charge.refunded). Statut 'refunded' : hors de l'index unique des créneaux
    (sql/bookings-slot-unique.sql ne couvre que scheduled/pending_coach_approval),
    le créneau redevient libre. Idempotent : une séance déjà refusée, expirée ou
-   remboursée n'est pas touchée. */
+   remboursée (ou annulée par le coach, donc déjà remboursée) n'est pas touchée. */
 export async function markBookingsRefunded(
   admin: SupabaseClient,
   bookingIds: readonly string[],
@@ -346,7 +348,7 @@ export async function markBookingsRefunded(
   const { data, error } = await admin.from('bookings')
     .update({ status: 'refunded' })
     .in('id', [...bookingIds])
-    .not('status', 'in', '(declined_by_coach,expired,refunded)')
+    .not('status', 'in', '(declined_by_coach,expired,refunded,cancelled_by_coach)')
     .select('id')
   if (error) return { error: { message: error.message, code: error.code }, updated: [] }
   return { error: null, updated: (data ?? []).map(r => r.id as string) }

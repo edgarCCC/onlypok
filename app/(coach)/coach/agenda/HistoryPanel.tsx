@@ -7,6 +7,9 @@ import { StudentAvatar } from './UpcomingPanel'
 
 type Filter = 'all' | 'done' | 'declined'
 
+/* Refusées ou annulées : sans notes de séance */
+const CLOSED = new Set(['declined_by_coach', 'cancelled_by_coach', 'cancelled_late'])
+
 const isPast = (b: Booking) =>
   b.status === 'completed' || (b.status === 'scheduled' && !!b.scheduled_at && new Date(b.scheduled_at) < new Date())
 
@@ -26,14 +29,14 @@ export default function HistoryPanel({ bookings, notes, notesError, coachId, onN
   const [expanded, setExpanded] = useState<string | null>(null)
 
   const done     = bookings.filter(isPast)
-  const declined = bookings.filter(b => b.status === 'declined_by_coach')
+  const declined = bookings.filter(b => CLOSED.has(b.status))
   const list = (filter === 'done' ? done : filter === 'declined' ? declined : [...done, ...declined])
     .sort((a, b) => new Date(b.scheduled_at ?? b.created_at).getTime() - new Date(a.scheduled_at ?? a.created_at).getTime())
 
   const chips: { key: Filter; label: string; n: number }[] = [
     { key: 'all', label: 'Tout', n: done.length + declined.length },
     { key: 'done', label: 'Séances faites', n: done.length },
-    { key: 'declined', label: 'Refusées', n: declined.length },
+    { key: 'declined', label: 'Refusées ou annulées', n: declined.length },
   ]
 
   return (
@@ -56,7 +59,7 @@ export default function HistoryPanel({ bookings, notes, notesError, coachId, onN
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {list.map(b => {
-          const canNote = b.status !== 'declined_by_coach'
+          const canNote = !CLOSED.has(b.status)
           const open    = expanded === b.id
           const n       = notes[b.id]
           return (

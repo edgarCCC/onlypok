@@ -6,7 +6,7 @@ import { useUser } from '@/hooks/useUser'
 import FourAcesLoader from '@/components/FourAcesLoader'
 import {
   BG, CREAM, SILVER, AMBER, GREEN, VIOLET, CYAN, RED,
-  BookingCard, DeclineModal, Toast, EmptyState, type Booking,
+  BookingCard, DeclineModal, Toast, EmptyState, fmtDate, fmtHour, type Booking,
 } from './request-ui'
 import UpcomingPanel from './UpcomingPanel'
 import HistoryPanel from './HistoryPanel'
@@ -46,8 +46,9 @@ export default function AgendaClient() {
   // Sans onglet explicite : « À valider » s'il y a des demandes, sinon « À venir »
   const tab: AgendaTab = parseAgendaTab(params.get('tab')) ?? (loading || pending.length > 0 ? 'validate' : 'upcoming')
 
-  const [busy, setBusy]                   = useState<{ id: string; action: 'accept' | 'decline' } | null>(null)
+  const [busy, setBusy]                   = useState<{ id: string; action: 'accept' | 'decline' | 'cancel' } | null>(null)
   const [declineTarget, setDeclineTarget] = useState<Booking | null>(null)
+  const [cancelTarget, setCancelTarget]   = useState<Booking | null>(null)
   const [toast, setToast]                 = useState<Toasty>(null)
 
   useEffect(() => {
@@ -62,7 +63,7 @@ export default function AgendaClient() {
     router.replace(`${pathname}?${next.toString()}`, { scroll: false })
   }
 
-  const callBookingApi = async (action: 'accept' | 'decline', id: string) => {
+  const callBookingApi = async (action: 'accept' | 'decline' | 'cancel', id: string) => {
     const res  = await fetch(`/api/bookings/${action}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking_id: id }),
     })
@@ -93,6 +94,23 @@ export default function AgendaClient() {
       setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'declined_by_coach' } : b))
       setToast({ kind: 'success', text: 'Demande refusée. L’élève est remboursé.' })
       setDeclineTarget(null)
+    } catch (e) {
+      setToast({ kind: 'error', text: (e as Error).message })
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /* Annulation d'une séance confirmée par le coach : l'élève est remboursé, le créneau libéré. */
+  const handleCancelSession = async () => {
+    if (!cancelTarget) return
+    const id = cancelTarget.id
+    setBusy({ id, action: 'cancel' })
+    try {
+      await callBookingApi('cancel', id)
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'cancelled_by_coach' } : b))
+      setToast({ kind: 'success', text: 'Séance annulée. L’élève est remboursé.' })
+      setCancelTarget(null)
     } catch (e) {
       setToast({ kind: 'error', text: (e as Error).message })
     } finally {
@@ -144,12 +162,12 @@ export default function AgendaClient() {
               : <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                   {pending.map(b => (
                     <BookingCard key={b.id} booking={b} onAccept={handleAccept} onDecline={setDeclineTarget}
-                      busy={busy?.id === b.id ? busy.action : null} />
+                      busy={busy?.id === b.id && busy.action !== 'cancel' ? busy.action : null} />
                   ))}
                 </div>
           )}
 
-          {!loading && !error && tab === 'upcoming' && <UpcomingPanel bookings={bookings} />}
+          {!loading && !error && tab === 'upcoming' && <UpcomingPanel bookings={bookings} onCancel={setCancelTarget} />}
 
           {!loading && !error && tab === 'history' && user && (
             <HistoryPanel bookings={bookings} notes={notes} notesError={notesError} coachId={user.id}
@@ -166,6 +184,21 @@ export default function AgendaClient() {
           loading={busy?.id === declineTarget.id && busy.action === 'decline'}
           onCancel={() => { if (!busy) setDeclineTarget(null) }}
           onConfirm={handleDecline}
+        />
+      )}
+      {cancelTarget && (
+        <DeclineModal
+          booking={cancelTarget}
+          loading={busy?.id === cancelTarget.id && busy.action === 'cancel'}
+          onCancel={() => { if (!busy) setCancelTarget(null) }}
+          onConfirm={handleCancelSession}
+          title={'Annuler cette séance\u00a0?'}
+          lead={cancelTarget.scheduled_at
+            ? `Séance du ${fmtDate(cancelTarget.scheduled_at)} à ${fmtHour(cancelTarget.scheduled_at)} avec`
+            : 'Séance avec'}
+          note={'L\u2019élève sera remboursé de cette séance et le créneau redeviendra libre. Cette action est irréversible.'}
+          confirmLabel="Oui, annuler et rembourser"
+          backLabel="Garder la séance"
         />
       )}
       <Toast toast={toast} />

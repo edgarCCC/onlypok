@@ -23,7 +23,9 @@ export interface Balance { dueCents: number; pendingCents: number; paidCents: nu
 export interface PayoutRules { coachingHoldHours: number; contentHoldDays: number }
 
 const HOUR_MS = 3_600_000
-const REFUNDED_STATUSES = new Set(['declined_by_coach', 'refunded', 'expired'])
+const REFUNDED_STATUSES = new Set(['declined_by_coach', 'refunded', 'expired', 'cancelled_by_coach'])
+/* Séances qui comptent comme jouées une fois leur heure passée ; 'cancelled_late' = annulée par l'élève à moins de 24 h, due au coach. */
+const PLAYED_IF_PAST = new Set(['scheduled', 'cancelled_late'])
 
 /** Euros (numeric Postgres) → centimes entiers. */
 export const toCents = (euros: number): number => Math.round(euros * 100)
@@ -40,7 +42,7 @@ type Bucket = 'due' | 'pending' | 'refunded'
 function sessionBucket(session: LedgerSession, now: Date, holdHours: number): Bucket {
   if (session.status && REFUNDED_STATUSES.has(session.status)) return 'refunded'
   const at = session.scheduledAt ? new Date(session.scheduledAt).getTime() : NaN
-  const played = session.status === 'completed' || (session.status === 'scheduled' && at < now.getTime())
+  const played = session.status === 'completed' || (PLAYED_IF_PAST.has(session.status ?? '') && at < now.getTime())
   if (!played) return 'pending'
   // Séance marquée jouée sans heure connue : le délai ne peut pas courir, elle reste à venir.
   if (Number.isNaN(at)) return 'pending'

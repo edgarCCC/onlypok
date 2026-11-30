@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { CalendarCheck, MessageSquare, Video, Hourglass } from 'lucide-react'
+import { CalendarCheck, MessageSquare, Video, Hourglass, X } from 'lucide-react'
 import { CREAM, SILVER, VIOLET, CYAN, AMBER, GREEN, EmptyState, type Booking, type StudentLite } from './request-ui'
 
 const DIM = 'color-mix(in srgb, var(--brand) 22%, transparent)'
@@ -36,7 +36,7 @@ function messageHref(studentId: string) {
 
 /* Séances confirmées à venir, groupées par jour, + crédits payés dont
    l'élève n'a pas encore choisi le créneau (regroupés par élève). */
-export default function UpcomingPanel({ bookings }: { bookings: Booking[] }) {
+export default function UpcomingPanel({ bookings, onCancel }: { bookings: Booking[]; onCancel: (b: Booking) => void }) {
   const [now] = useState(() => Date.now())
   // Séances confirmées à venir ; celles sans date (anomalie possible) restent visibles
   const upcoming = bookings
@@ -80,6 +80,12 @@ export default function UpcomingPanel({ bookings }: { bookings: Booking[] }) {
                       <Link href={messageHref(b.student_id)} className="agenda-btn" aria-label={`Écrire à ${b.student?.username ?? "l'élève"}`}>
                         <MessageSquare size={14} />
                       </Link>
+                      {b.scheduled_at && new Date(b.scheduled_at).getTime() > now && (
+                        <button type="button" onClick={() => onCancel(b)} className="agenda-btn agenda-btn-danger"
+                          aria-label={`Annuler la séance de ${b.student?.username ?? "l'élève"}`}>
+                          <X size={14} /> <span className="agenda-btn-label">Annuler la séance</span>
+                        </button>
+                      )}
                       {b.meeting_url && (
                         <a href={b.meeting_url} target="_blank" rel="noopener noreferrer" className="agenda-btn agenda-btn-primary">
                           <Video size={14} /> Rejoindre
