@@ -119,12 +119,10 @@ export default function AgendaClient() {
         <div role="tablist" aria-label="Sections de l'agenda" className="agenda-tabs">
           {TABS.map(t => {
             const active = tab === t.key
-            const Ico = t.icon
             const n = counts[t.key]
             return (
               <button key={t.key} role="tab" aria-selected={active} onClick={() => selectTab(t.key)}
                 className="agenda-tab" data-active={active || undefined} style={{ ['--tab-color' as string]: t.color }}>
-                <Ico size={14} strokeWidth={active ? 2.3 : 1.8} />
                 <span>{t.label}</span>
                 {n != null && n > 0 && <span className="agenda-tab-count" data-urgent={t.key === 'validate' || undefined}>{n}</span>}
               </button>

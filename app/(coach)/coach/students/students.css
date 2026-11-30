@@ -1,0 +1,48 @@
+/* Élèves et fiche élève : mêmes largeur, filets et rythme que le reste de l'espace coach. */
+.cs { width: min(100%, 1000px); margin: 0 auto; padding: var(--space-8) clamp(16px, 2.5vw, 32px) var(--space-16); color: var(--text); font: 400 var(--text-body-dense)/1.5 var(--font-text); }
+.cs-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-4) var(--space-6); margin-bottom: var(--space-6); }
+.cs-head > div:first-child { display: grid; gap: var(--space-1); }
+.cs-back { display: inline-flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-4); color: var(--text-2); font-size: var(--text-label); font-weight: 500; text-decoration: none; }
+.cs-who { display: flex !important; align-items: center; gap: var(--space-4) !important; }
+.cs-who > div { display: grid; gap: 2px; }
+.cs-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.cs-search { display: flex; align-items: center; gap: var(--space-2); width: min(100%, 280px); min-height: 36px; padding: 0 var(--space-3); background: var(--surface-2); border: 1px solid var(--border-input); border-radius: var(--radius-control); color: var(--text-3); }
+.cs-search input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; }
+.cs-search:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cs-empty { display: grid; gap: var(--space-2); max-width: 60ch; padding: var(--space-12) 0; }
+.cs-empty .cs-actions { margin-top: var(--space-3); }
+.cs-none { padding: var(--space-6) 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+
+.cs-list { list-style: none; border-top: 1px solid var(--border); }
+.cs-row { display: flex; align-items: center; gap: var(--space-4); min-height: 72px; padding: var(--space-3) 0; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
+.cs-row-main { flex: 1 1 12rem; min-width: 0; display: grid; }
+.cs-row-main b, .cs-item-main b { font-weight: 600; overflow-wrap: anywhere; }
+.cs-row-main span, .cs-row-next span, .cs-item-main span { color: var(--text-2); font-size: var(--text-label); }
+.cs-row-next { flex: 0 1 18rem; display: grid; }
+.cs-row-next b { font-size: var(--text-label); font-weight: 600; }
+.cs-row-next b.dim { color: var(--text-3); font-weight: 500; }
+.cs-row-next span::first-letter, .cs-kpi-text::first-letter, .cs-item-main b::first-letter { text-transform: uppercase; }
+.cs-row-num { flex: 0 0 5rem; font-weight: 600; text-align: right; }
+@media (max-width: 720px) { .cs-row-next { display: none; } }
+
+.cs-kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--border); border: 1px solid var(--border); border-radius: var(--radius-card); }
+@media (min-width: 860px) { .cs-kpis { grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); } }
+.cs-kpis > div { display: grid; align-content: start; gap: var(--space-1); padding: var(--space-4); background: var(--bg); }
+.cs-kpis dt { color: var(--text-3); font: 600 var(--text-caps)/1.3 var(--font-text); letter-spacing: .07em; text-transform: uppercase; }
+.cs-kpis dd { font: 600 var(--text-title)/1.15 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.cs-kpis dd.cs-kpi-text { font: 600 var(--text-heading)/1.3 var(--font-text); letter-spacing: -.012em; }
+
+.cs-section { display: grid; gap: var(--space-4); padding-top: var(--space-12); }
+.cs-notes { display: grid; gap: var(--space-1); }
+.cs-notes textarea { min-height: 140px; }
+.cs-notes-state { min-height: 1.4em; color: var(--text-3); font-size: var(--text-label); }
+.cs-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); padding: var(--space-4) 0; border-bottom: 1px solid var(--border); }
+.cs-item-main { display: grid; gap: 2px; min-width: 0; }
+.cs-item-notes { margin-top: var(--space-2); color: var(--text-2); font-size: var(--text-label); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cs-status { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text-2); font-size: var(--text-label); font-weight: 500; white-space: nowrap; }
+.cs-status[data-status="scheduled"] { border-color: var(--accent); color: var(--accent-text); }
+.cs-status[data-status="pending_coach_approval"] { border-color: var(--text); color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .cs-row:hover .cs-row-main b { text-decoration: underline; }
+  .cs-back:hover { color: var(--text); }
+}

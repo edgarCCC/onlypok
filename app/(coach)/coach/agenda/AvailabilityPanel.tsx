@@ -192,36 +192,22 @@ export default function AvailabilityPanel() {
       `}</style>
       <div style={{ position: 'relative' }}>
 
-        {/* KPIs */}
-        <div className="cal-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, marginBottom: 24 }}>
-          {[
-            { label: 'Heures disponibles', value: availableSlots, color: VIOLET },
-            { label: 'Jours actifs',         value: activeDays,     color: GREEN  },
-          ].map(s => (
-            <div key={s.label} style={{ background: 'color-mix(in srgb, var(--brand) 3%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', borderRadius: 12, padding: '14px 16px', textAlign: 'center' }}>
-              <p style={{ fontSize: 22, fontWeight: 800, color: s.color, margin: 0 }}>{s.value}</p>
-              <p style={{ fontSize: 11, color: SILVER, margin: '3px 0 0' }}>{s.label}</p>
-            </div>
-          ))}
-        </div>
+        {/* Résumé */}
+        <p className="agenda-summary">
+          {activeDays === 0
+            ? 'Aucun jour ouvert pour l’instant. Active un jour pour que tes élèves puissent réserver.'
+            : <><b>{activeDays} {activeDays > 1 ? 'jours ouverts' : 'jour ouvert'}</b> par semaine, <b>{availableSlots} {availableSlots > 1 ? 'heures libres' : 'heure libre'}</b> à réserver.</>}
+        </p>
 
         {/* Day cards */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 24 }}>
+        <div className="agenda-days">
           {Array.from({ length: 7 }, (_, i) => {
             const day        = i + 1
             const cfg        = schedule[day] ?? { enabled: false, ranges: [{ from: '09:00', to: '18:00' }] }
             const bookedToday = avails.filter(a => a.day_of_week === day && a.booked).length
 
             return (
-              <div key={day} style={{
-                background: cfg.enabled
-                  ? 'color-mix(in srgb, var(--brand) 5%, transparent)'
-                  : 'color-mix(in srgb, var(--brand) 2%, transparent)',
-                border: `1px solid ${cfg.enabled
-                  ? 'color-mix(in srgb, var(--brand) 25%, transparent)'
-                  : 'color-mix(in srgb, var(--brand) 7%, transparent)'}`,
-                borderRadius: 14, padding: '16px 20px', transition: 'all 0.2s',
-              }}>
+              <div key={day} className="agenda-day" data-on={cfg.enabled || undefined}>
                 <div className="cal-day-row" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
 
                   {/* Toggle */}
@@ -326,14 +312,11 @@ export default function AvailabilityPanel() {
           </div>
         )}
 
-        {/* Tip */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '14px 18px', borderRadius: 12, background: 'color-mix(in srgb, var(--brand) 4%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 12%, transparent)', marginBottom: 24 }}>
-          <Calendar size={15} color={CYAN} style={{ flexShrink: 0, marginTop: 1 }} />
-          <p style={{ fontSize: 12, color: SILVER, lineHeight: 1.6, margin: 0 }}>
-            Les créneaux déjà réservés sont protégés. Tu peux ajouter plusieurs plages par jour (ex : 9h–12h + 14h–18h).
-            {' '}Les horaires sont à l&apos;heure de Paris ({DEFAULT_COACH_TIMEZONE}) : les élèves d&apos;un autre fuseau les voient convertis dans le leur.
-          </p>
-        </div>
+        {/* Rappel */}
+        <p className="agenda-note">
+          Les créneaux déjà réservés sont protégés. Tu peux ajouter plusieurs plages par jour, par exemple 9 h à 12 h puis 14 h à 18 h.
+          {' '}Les horaires sont à l&apos;heure de Paris ({DEFAULT_COACH_TIMEZONE}) : les élèves d&apos;un autre fuseau les voient convertis dans le leur.
+        </p>
 
         {/* Save error */}
         {saveError && (
@@ -345,12 +328,13 @@ export default function AvailabilityPanel() {
         )}
 
         {/* Save */}
-        <button onClick={save} disabled={saving}
-          style={{ width: '100%', padding: '14px', borderRadius: 12, border: 'none', background: saved ? 'color-mix(in srgb, var(--gain) 20%, transparent)' : saving ? 'color-mix(in srgb, var(--brand) 40%, transparent)' : `${VIOLET}`, color: saved ? GREEN : 'var(--on-brand)', fontSize: 15, fontWeight: 800, cursor: saving ? 'wait' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, boxShadow: saved || saving ? 'none' : 'none', transition: 'all 0.2s' }}>
+        <div className="agenda-save">
+        <button onClick={save} disabled={saving} className="ui-btn ui-btn-primary">
           {saving ? <><Loader2 size={17} style={{ animation: 'spin 1s linear infinite' }} /> Enregistrement…</>
             : saved ? <><Check size={17} /> Disponibilités enregistrées</>
             : 'Enregistrer mes disponibilités'}
         </button>
+        </div>
 
         <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>

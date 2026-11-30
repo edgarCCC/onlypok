@@ -2,10 +2,10 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import {
-  UserRound, ExternalLink, Star, Settings, LogOut, ChevronDown,
+  UserRound, ExternalLink, Star, Settings, LogOut, ChevronDown, Store,
   type LucideIcon,
 } from 'lucide-react'
-import { NAV } from './coach-nav'
+import { COACH_TOOLS, MARKETPLACE_HREF, NAV } from './coach-nav'
 
 export interface MenuLink {
   href: string
@@ -14,16 +14,20 @@ export interface MenuLink {
   external?: boolean
 }
 
-/* Liens secondaires (hors onglets) — partagés avec le menu « Plus » mobile. */
+/* Liens secondaires, hors onglets. */
 export function accountLinks(coachId: string | undefined): { title: string; links: MenuLink[] }[] {
   return [
     {
       title: 'Mon compte',
       links: [
         { href: '/coach/profile', label: 'Mon profil', icon: UserRound },
-        ...(coachId ? [{ href: `/coaches/${coachId}`, label: 'Voir ma page publique', icon: ExternalLink, external: true }] : []),
+        ...(coachId ? [{ href: `/coaches/${coachId}`, label: 'Voir ma page publique', icon: ExternalLink }] : []),
         { href: '/coach/reviews', label: 'Avis reçus', icon: Star },
       ],
+    },
+    {
+      title: 'OnlyPok',
+      links: [{ href: MARKETPLACE_HREF, label: 'Marketplace', icon: Store }],
     },
     {
       title: '',
@@ -55,6 +59,15 @@ export function MenuSections({ coachId, onNavigate, onSignOut }: {
 }) {
   return (
     <>
+      <div className="coach-menu-section coach-menu-tools">
+        <p className="coach-menu-title">Outils</p>
+        {COACH_TOOLS.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} onClick={onNavigate} className="coach-menu-item">
+            <Icon size={15} strokeWidth={1.8} />
+            <span style={{ flex: 1 }}>{label}</span>
+          </Link>
+        ))}
+      </div>
       {accountLinks(coachId).map((section, i) => (
         <div key={i} className="coach-menu-section">
           {section.title && <p className="coach-menu-title">{section.title}</p>}

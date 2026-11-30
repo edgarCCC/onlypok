@@ -10,6 +10,8 @@ import SelectInput from '@/components/ui/SelectInput'
 import NumberStepper from '@/components/ui/NumberStepper'
 import VideoUrlCheck from '@/components/formations/VideoUrlCheck'
 import { videoLinkColumns, writeLessonVideo, syncFormationVideo, isVideoLinkRefused, VIDEO_LINK_REQUIRED } from '@/lib/video-columns'
+import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
+import { coachingPrice, contentNet, formatPrice } from '@/lib/fees'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
@@ -32,6 +34,12 @@ const LEVELS_BY_VARIANT: Record<string, { value: string; label: string }[]> = {
   'Heads-Up': LEVELS_BASE,
   PKO:      [{ value:'Débutant', label:'Débutant — ABI ≤ 5€' }, { value:'Intermédiaire', label:'Intermédiaire — ABI 5–20€' }, { value:'Avancé', label:'Avancé — ABI > 20€' }],
   Autre:    LEVELS_BASE,
+}
+
+/* Ce que le coach touche sur une formation ou une vidéo : les frais sont déduits du prix public. */
+function ContentNetNote({ price }: { price: number }) {
+  if (!(price > 0)) return null
+  return <p style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 6, lineHeight: 1.5 }}>Tu touches <strong style={{ color: 'var(--text-1)' }}>{formatPrice(contentNet(price))}</strong> par vente, {CONTENT_FEE_PCT} % de frais déduits.</p>
 }
 
 const inputStyle = { width: '100%', background: 'color-mix(in srgb, var(--overlay) 4%, transparent)', border: '1px solid color-mix(in srgb, var(--overlay) 8%, transparent)', borderRadius: 10, padding: '11px 16px', color: CREAM, fontSize: 14, outline: 'none', fontFamily: 'inherit' }
@@ -314,7 +322,7 @@ function NewFormationInner() {
     setPosition({ x: Math.min(100, Math.max(0, dragStart.current.px - dx)), y: Math.min(100, Math.max(0, dragStart.current.py - dy)) })
   }
 
-  const goBack = () => { if (isDirty) { setPendingHref('/coach/dashboard'); setShowLeaveModal(true) } else router.push('/coach/dashboard') }
+  const goBack = () => { if (isDirty) { setPendingHref('/coach/formations'); setShowLeaveModal(true) } else router.push('/coach/formations') }
 
   return (
     <>
@@ -327,14 +335,14 @@ function NewFormationInner() {
             <h3 style={{ fontSize: 17, fontWeight: 800, color: CREAM, marginBottom: 10 }}>Quitter sans sauvegarder ?</h3>
             <p style={{ fontSize: 14, color: SILVER, lineHeight: 1.6, marginBottom: 28 }}>Tu as des modifications non sauvegardées.</p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button onClick={async () => { setShowLeaveModal(false); setPublishOnCreate(false); const d = await doInsert(false); if (d) router.push('/coach/dashboard') }} style={{ padding: '12px', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--brand) 15%, transparent)', background: 'color-mix(in srgb, var(--brand) 6%, transparent)', color: CREAM, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Sauvegarder en brouillon</button>
+              <button onClick={async () => { setShowLeaveModal(false); setPublishOnCreate(false); const d = await doInsert(false); if (d) router.push('/coach/formations') }} style={{ padding: '12px', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--brand) 15%, transparent)', background: 'color-mix(in srgb, var(--brand) 6%, transparent)', color: CREAM, fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>Sauvegarder en brouillon</button>
               <button onClick={() => { setShowLeaveModal(false); setIsDirty(false); router.push(pendingHref) }} style={{ padding: '12px', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--error) 20%, transparent)', background: 'transparent', color: 'color-mix(in srgb, var(--error) 70%, transparent)', fontSize: 14, fontWeight: 500, cursor: 'pointer' }}>Ne pas enregistrer</button>
               <button onClick={() => setShowLeaveModal(false)} style={{ padding: '10px', borderRadius: 10, border: 'none', background: 'transparent', color: SILVER, fontSize: 13, cursor: 'pointer' }}>Continuer l'édition</button>
             </div>
           </div>
         </div>
       )}
-      {showOverlay && <PublishOverlay type={tab} title={createdTitle} onDone={() => router.push('/coach/dashboard')} />}
+      {showOverlay && <PublishOverlay type={tab} title={createdTitle} onDone={() => router.push('/coach/formations')} />}
 
       <div style={{ minHeight: '100vh', background: 'var(--bg)', color: CREAM, position: 'relative', overflow: 'hidden' }}>
 
@@ -405,7 +413,7 @@ function NewFormationInner() {
 
                 <Section title="Tarification & options">
                   <div className="cnew-3col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
-                    <Field label="Prix (€)"><NumberStepper value={price} onChange={setPrice} min={0} max={9999} step={5} suffix="€" /></Field>
+                    <Field label="Prix (€)"><NumberStepper value={price} onChange={setPrice} min={0} max={9999} step={5} suffix="€" /><ContentNetNote price={price} /></Field>
                     <Field label="Variante">
                       <SelectInput value={variant} onChange={v => { setVariant(v); setLevel('Débutant') }}
                         options={VARIANTS.map(v => ({ value: v, label: v }))} />
@@ -507,7 +515,7 @@ function NewFormationInner() {
                 </Section>
                 <Section title="Options">
                   <div className="cnew-3col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 14 }}>
-                    <Field label="Prix (€)"><NumberStepper value={price} onChange={setPrice} min={0} max={9999} step={5} suffix="€" /></Field>
+                    <Field label="Prix (€)"><NumberStepper value={price} onChange={setPrice} min={0} max={9999} step={5} suffix="€" /><ContentNetNote price={price} /></Field>
                     <Field label="Variante">
                       <SelectInput value={variant} onChange={v => { setVariant(v); setLevel('Débutant') }}
                         options={VARIANTS.map(v => ({ value: v, label: v }))} />
@@ -604,7 +612,7 @@ function NewFormationInner() {
                       </div>
                       {Number(hourlyRate) > 0 && (
                         <p style={{ fontSize: 11, color: SILVER, marginTop: 6 }}>
-                          Élève paie ≈ <strong style={{ color: CREAM }}>€{Math.round(Number(hourlyRate) * 1.08)}</strong> (frais +8 %)
+                          Tu touches ton tarif en entier. L’élève paie <strong style={{ color: CREAM }}>{formatPrice(coachingPrice(Number(hourlyRate)))}</strong>, frais de {COACHING_FEE_PCT} % compris.
                         </p>
                       )}
                     </Field>

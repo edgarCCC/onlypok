@@ -3,18 +3,20 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useUser } from '@/hooks/useUser'
 import LegalFooter from '@/components/layout/LegalFooter'
-import { COACH_TABS, isTabActive, NAV } from './coach-nav'
+import { Mail } from 'lucide-react'
+import { COACH_TABS, LANDING_HREF, MESSAGES_HREF, isTabActive, NAV } from './coach-nav'
 import { useCoachBadges } from './useCoachBadges'
 import CoachNotificationsBell from './CoachNotificationsBell'
 import CoachAccountMenu from './CoachAccountMenu'
 import CoachMobileNav from './CoachMobileNav'
+import CoachToolsMenu from './CoachToolsMenu'
 import './coach-nav.css'
 
 type HeaderProfile = { id?: string; username?: string | null; avatar_url?: string | null } | null
 
 /* ── CoachHeader ─────────────────────────────────────────────────────────────
-   6 onglets à plat (plus de menus au survol), cloche de notifications et menu
-   compte à droite. Sous 900 px : barre d'onglets fixe en bas d'écran.
+   5 onglets métier et le menu Outils ; à droite, l'enveloppe des messages, la cloche
+   et le menu du compte. Sous 960 px : barre d'onglets fixe en bas d'écran.
    Aussi utilisé par /tracker et /trainer quand l'utilisateur est coach. */
 export function CoachHeader({ profile }: { profile: HeaderProfile }) {
   const pathname = usePathname()
@@ -27,7 +29,8 @@ export function CoachHeader({ profile }: { profile: HeaderProfile }) {
   return (
     <>
       <header className="coach-header">
-        <Link href="/coach/dashboard" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 9, flexShrink: 0 }}>
+        {/* ?preview=1 : sans lui, proxy.ts renvoie un coach connecté vers son espace au lieu d'afficher la landing. */}
+        <Link href={LANDING_HREF} aria-label="OnlyPok, page d’accueil" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 9, flexShrink: 0 }}>
           <span style={{ width: 7, height: 7, borderRadius: 2, background: 'var(--violet)' }} />
           <span style={{ fontFamily: 'var(--font-logo)', fontWeight: 700, fontSize: 13, letterSpacing: '0.18em', color: NAV.cream }}>
             ONLYPOK
@@ -51,15 +54,22 @@ export function CoachHeader({ profile }: { profile: HeaderProfile }) {
               </Link>
             )
           })}
+          <CoachToolsMenu pathname={pathname} />
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+          <Link href={MESSAGES_HREF} className="coach-icon-btn" data-open={pathname.startsWith(MESSAGES_HREF) || undefined}
+            aria-label={badges.messages > 0 ? `Messages (${badges.messages} non lus)` : 'Messages'}
+            aria-current={pathname.startsWith(MESSAGES_HREF) ? 'page' : undefined}>
+            <Mail size={16} strokeWidth={1.8} />
+            {badges.messages > 0 && <span className="coach-dot-badge">{badges.messages > 9 ? '9+' : badges.messages}</span>}
+          </Link>
           <CoachNotificationsBell userId={user?.id} unread={badges.notifications} onChange={setNotificationCount} />
           <CoachAccountMenu coachId={coachId} name={name} avatarUrl={profile?.avatar_url} onSignOut={signOut} />
         </div>
       </header>
 
-      <CoachMobileNav pathname={pathname} badges={badges} coachId={coachId} onSignOut={signOut} />
+      <CoachMobileNav pathname={pathname} badges={badges} />
     </>
   )
 }

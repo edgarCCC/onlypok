@@ -136,7 +136,7 @@ export default function BecomeCoachPage() {
   }
 
   const commissionNotice = (
-    <p className="au-note">OnlyPok prélève une commission de <strong>8 %</strong> sur chaque vente de coaching. Tu conserves 92 % de tes revenus.</p>
+    <p className="au-note">Coaching : OnlyPok ajoute <strong>8 %</strong> de frais à ton tarif, payés par l’élève. Tu touches ton tarif en entier. Formations et vidéos : <strong>15 %</strong> sont déduits du prix de vente.</p>
   )
 
   /* Case obligatoire (validation native au submit) + lien vers les conditions,

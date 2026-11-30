@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 
 /* ─────────────────────────────────────────────────────────────────────────────
  *  Messagerie coach — OnlyPok
@@ -15,7 +16,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import { NOTE_MAX_LENGTH } from '@/lib/constants'
-import { Send, Search, MessageSquare, Inbox, Check, CheckCheck, NotebookPen, ChevronDown, ChevronUp, Paperclip, FileText } from 'lucide-react'
+import { ArrowLeft, Send, Search, MessageSquare, Inbox, Check, CheckCheck, NotebookPen, ChevronDown, ChevronUp, Paperclip, FileText } from 'lucide-react'
 
 /* ── Theme tokens ───────────────────────────────────────── */
 const BG       = 'var(--bg)'
@@ -209,6 +210,8 @@ function CoachMessagesInner() {
   const [activeStudentId, setActiveStudent] = useState<string | null>(
     searchParams.get('student_id')
   )
+  /* Téléphone : la liste ou le fil, jamais les deux. Un lien direct vers un élève ouvre son fil. */
+  const [mobileView, setMobileView]         = useState<'list' | 'thread'>(searchParams.get('student_id') ? 'thread' : 'list')
   const [threadLoading, setThreadLoading]   = useState(false)
   const [thread, setThread]                 = useState<Message[]>([])
   const [draft, setDraft]                   = useState('')
@@ -554,8 +557,8 @@ function CoachMessagesInner() {
    *  RENDER
    * ════════════════════════════════════════════════════ */
   return (
-    <div className="cmsg-layout" style={{
-      height: 'calc(100vh - 64px)',
+    <div className="cmsg-layout" data-view={activeConv ? mobileView : 'list'} style={{
+      height: 'calc(100dvh - var(--coach-nav-h, 58px))',
       display: 'flex',
       background: BG,
       color: CREAM,
@@ -564,9 +567,17 @@ function CoachMessagesInner() {
     }}>
       {/* Shimmer keyframes */}
       <style>{`
+        .cmsg-back { display: none; }
+        @media (max-width: 960px) {
+          /* La barre d'onglets du bas occupe la fin de l'écran : la messagerie s'arrête au-dessus */
+          .cmsg-layout { height: calc(100dvh - var(--coach-nav-h, 58px) - var(--coach-bar-h, 64px) - env(safe-area-inset-bottom)) !important; }
+        }
         @media (max-width: 760px) {
-          .cmsg-layout { flex-direction: column !important; }
-          .cmsg-sidebar { width: 100% !important; flex: 0 0 36% !important; border-right: none !important; border-bottom: 1px solid color-mix(in srgb, var(--overlay) 8%, transparent); min-height: 0; overflow: hidden; }
+          .cmsg-sidebar { width: 100% !important; border-right: none !important; }
+          .cmsg-layout[data-view="thread"] .cmsg-sidebar { display: none !important; }
+          .cmsg-layout[data-view="list"] .cmsg-thread { display: none !important; }
+          .cmsg-back { display: inline-flex; }
+          .cmsg-links { display: none !important; }
         }
         @keyframes op-shimmer {
           0%   { background-position: -240px 0; }
@@ -619,7 +630,7 @@ function CoachMessagesInner() {
             </h1>
             {fullList.length > 0 && (
               <span style={{ fontSize: 11, color: SILVER, fontVariantNumeric: 'tabular-nums' }}>
-                {fullList.length}
+                {fullList.length} {fullList.length > 1 ? 'élèves' : 'élève'}
               </span>
             )}
           </div>
@@ -667,7 +678,7 @@ function CoachMessagesInner() {
               return (
                 <button
                   key={conv.student.id}
-                  onClick={() => setActiveStudent(conv.student.id)}
+                  onClick={() => { setActiveStudent(conv.student.id); setMobileView('thread') }}
                   className="op-conv-row"
                   style={{
                     width: '100%',
@@ -754,7 +765,7 @@ function CoachMessagesInner() {
       </aside>
 
       {/* ═══════════ COLONNE DROITE ═══════════ */}
-      <section style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, position: 'relative' }}>
+      <section className="cmsg-thread" style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, position: 'relative' }}>
         {/* Décor ambient */}
         <div style={{
           position: 'absolute', inset: 0, zIndex: 0, pointerEvents: 'none',
@@ -769,25 +780,16 @@ function CoachMessagesInner() {
             alignItems: 'center', justifyContent: 'center',
             padding: 32, textAlign: 'center',
           }}>
-            <div style={{
-              width: 64, height: 64, borderRadius: 18,
-              background: 'var(--surface-2)',
-              border: `1px solid ${BORDER_S}`,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              marginBottom: 22,
-            }}>
-              <MessageSquare size={26} color={CREAM} strokeWidth={1.5} />
-            </div>
             <h2 style={{
               fontSize: 22, fontWeight: 700, color: CREAM, letterSpacing: '-0.5px',
               margin: '0 0 8px', fontFamily: 'var(--font-syne, sans-serif)',
             }}>
-              Tes échanges, au calme.
+              {fullList.length === 0 ? 'Pas encore de conversation' : 'Choisis une conversation'}
             </h2>
             <p style={{ fontSize: 13, color: SILVER, maxWidth: 360, lineHeight: 1.6, margin: 0 }}>
               {fullList.length === 0
-                ? 'Pas encore d\'élève. Dès qu\'un élève achètera une formation ou une session, il apparaîtra dans la liste.'
-                : 'Sélectionne un élève à gauche pour démarrer ou reprendre l\'échange.'}
+                ? 'Dès qu’un élève achète un contenu ou réserve une séance, il apparaît dans la liste et tu peux lui écrire.'
+                : 'Sélectionne un élève dans la liste pour lire ses messages ou lui écrire.'}
             </p>
           </div>
         ) : (
@@ -803,6 +805,9 @@ function CoachMessagesInner() {
               WebkitBackdropFilter: 'blur(12px)',
               flexShrink: 0,
             }}>
+              <button type="button" className="cmsg-back coach-icon-btn" aria-label="Retour à la liste des conversations" onClick={() => setMobileView('list')}>
+                <ArrowLeft size={18} />
+              </button>
               <Avatar
                 name={activeConv.student.username}
                 src={activeConv.student.avatar_url}
@@ -814,16 +819,20 @@ function CoachMessagesInner() {
                   {activeConv.student.username ?? 'Élève'}
                 </div>
                 <div style={{ fontSize: 11, color: SILVER, marginTop: 2 }}>
-                  Élève · conversation privée
+                  Conversation privée
                 </div>
               </div>
+              <span className="cmsg-links" style={{ display: 'flex', gap: 8 }}>
+                <Link href="/coach/agenda" className="ui-btn ui-btn-secondary ui-btn-sm">Voir l’agenda</Link>
+                <Link href="/coach/students" className="ui-btn ui-btn-secondary ui-btn-sm">Mes élèves</Link>
+              </span>
             </header>
 
             {/* ─── Notes élève ─── */}
             <div style={{
               position: 'relative', zIndex: 1, flexShrink: 0,
-              borderBottom: `1px solid color-mix(in srgb, var(--brand) 22%, transparent)`,
-              background: 'linear-gradient(90deg, color-mix(in srgb, var(--brand) 10%, transparent) 0%, color-mix(in srgb, var(--brand) 4%, transparent) 100%)',
+              borderBottom: `1px solid ${BORDER}`,
+              background: 'var(--surface)',
             }}>
               <button
                 onClick={() => setNoteOpen(o => !o)}
@@ -893,7 +902,8 @@ function CoachMessagesInner() {
               style={{
                 position: 'relative', zIndex: 1,
                 flex: 1, overflowY: 'auto',
-                padding: '20px 24px',
+                // Sur grand écran, le fil reste dans une colonne lisible au lieu de s'étirer bord à bord
+                padding: '20px max(24px, calc((100% - 820px) / 2))',
                 display: 'flex', flexDirection: 'column', gap: 4,
               }}
             >
@@ -907,11 +917,11 @@ function CoachMessagesInner() {
               ) : thread.length === 0 ? (
                 <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <p style={{ color: SILVER, fontSize: 13, textAlign: 'center', maxWidth: 280 }}>
-                    Démarre la conversation avec{' '}
+                    Aucun message avec{' '}
                     <strong style={{ color: CREAM, fontWeight: 600 }}>
                       {activeConv.student.username ?? 'cet élève'}
                     </strong>{' '}
-                    — un message bienveillant fait toujours la différence.
+                    pour l’instant. Écris le premier ci-dessous.
                   </p>
                 </div>
               ) : (
@@ -1014,7 +1024,7 @@ function CoachMessagesInner() {
             {/* ─── Composer ─── */}
             <div style={{
               position: 'relative', zIndex: 1,
-              padding: '14px 20px 18px',
+              padding: '14px max(20px, calc((100% - 828px) / 2)) 18px',
               borderTop: `1px solid ${BORDER}`,
               background: 'color-mix(in srgb, var(--bg) 70%, transparent)',
               backdropFilter: 'blur(12px)',

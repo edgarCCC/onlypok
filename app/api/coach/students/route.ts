@@ -23,7 +23,7 @@ export async function GET() {
     formationIds.length
       ? admin
           .from('formation_purchases')
-          .select('id, created_at, formation_id, user_id, formations(id, title, content_type, price), profiles!user_id(id, username, avatar_url)')
+          .select('id, created_at, formation_id, user_id, amount_paid, formations(id, title, content_type, price), profiles!user_id(id, username, avatar_url)')
           .in('formation_id', formationIds)
           .order('created_at', { ascending: false })
       : { data: [], error: null },

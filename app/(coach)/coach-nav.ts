@@ -1,5 +1,5 @@
 import {
-  Home, CalendarDays, Layers, Users, MessageSquare, TrendingUp, Target, BarChart2,
+  Home, CalendarDays, Layers, Users, TrendingUp, Target, BarChart2,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -16,7 +16,7 @@ export const NAV = {
   red:     'var(--error)',
 } as const
 
-export type BadgeKey = 'agenda' | 'messages'
+export type BadgeKey = 'agenda'
 
 export interface CoachTab {
   href: string
@@ -25,23 +25,30 @@ export interface CoachTab {
   /* préfixes d'URL qui rendent l'onglet actif (pages fusionnées dans l'onglet) */
   match: string[]
   badge?: BadgeKey
-  /* affiché dans la barre du bas sur mobile (sinon dans « Plus ») */
-  mobile?: boolean
 }
 
-/* 8 onglets visibles. Agenda regroupe Demandes / Sessions / Calendrier,
-   Contenus pointe sur la gestion des contenus (sortie du dashboard à l'étape 3).
-   Trainer et Tracker, comme dans le header élève ; sur téléphone, ils sont dans « Plus ». */
+/* 5 onglets métier, tous dans la barre du bas sur téléphone.
+   Aujourd'hui garde l'adresse /coach/dashboard (liens et emails existants).
+   Messages n'est plus un onglet : l'enveloppe du header y mène depuis partout. */
 export const COACH_TABS: CoachTab[] = [
-  { href: '/coach/dashboard',         label: 'Accueil',  icon: Home,          match: ['/coach/dashboard'], mobile: true },
-  { href: '/coach/agenda',            label: 'Agenda',   icon: CalendarDays,  match: ['/coach/agenda', '/coach/requests', '/coach/sessions', '/coach/calendar'], badge: 'agenda', mobile: true },
-  { href: '/coach/dashboard#content', label: 'Contenus', icon: Layers,        match: ['/coach/formations'], mobile: true },
-  { href: '/coach/students',          label: 'Élèves',   icon: Users,         match: ['/coach/students'] },
-  { href: '/coach/messages',          label: 'Messages', icon: MessageSquare, match: ['/coach/messages'], badge: 'messages', mobile: true },
-  { href: '/coach/revenue',           label: 'Revenus',  icon: TrendingUp,    match: ['/coach/revenue'] },
-  { href: '/coach/trainer',           label: 'Trainer',  icon: Target,        match: ['/coach/trainer', '/trainer'] },
-  { href: '/tracker',                 label: 'Tracker',  icon: BarChart2,     match: ['/tracker'] },
+  { href: '/coach/dashboard',  label: 'Aujourd’hui', icon: Home,         match: ['/coach/dashboard'] },
+  { href: '/coach/students',   label: 'Élèves',      icon: Users,        match: ['/coach/students'] },
+  { href: '/coach/agenda',     label: 'Agenda',      icon: CalendarDays, match: ['/coach/agenda', '/coach/requests', '/coach/sessions', '/coach/calendar'], badge: 'agenda' },
+  { href: '/coach/formations', label: 'Contenus',    icon: Layers,       match: ['/coach/formations'] },
+  { href: '/coach/revenue',    label: 'Revenus',     icon: TrendingUp,   match: ['/coach/revenue'] },
 ]
+
+/* Sixième entrée « Outils » : un menu de deux liens sur ordinateur, une section du menu compte sur téléphone. */
+export const COACH_TOOLS: CoachTab[] = [
+  { href: '/coach/trainer', label: 'Trainer', icon: Target,    match: ['/coach/trainer', '/trainer'] },
+  { href: '/tracker',       label: 'Tracker', icon: BarChart2, match: ['/tracker'] },
+]
+
+export const MESSAGES_HREF = '/coach/messages'
+/* La landing vue par un compte connecté : sans ?preview=1, proxy.ts le renvoie vers son espace. */
+export const LANDING_HREF = '/?preview=1'
+/* La marketplace des élèves : formations, vidéos et coachs. */
+export const MARKETPLACE_HREF = '/formations'
 
 export function isTabActive(tab: CoachTab, pathname: string): boolean {
   return tab.match.some(p => pathname === p || pathname.startsWith(p + '/'))

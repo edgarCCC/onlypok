@@ -1,39 +1,57 @@
 import { test, expect } from '@playwright/test'
-import { COACH_TABS, isTabActive } from '../../app/(coach)/coach-nav'
+import { COACH_TABS, COACH_TOOLS, MESSAGES_HREF, isTabActive } from '../../app/(coach)/coach-nav'
 import { accountLinks } from '../../app/(coach)/CoachAccountMenu'
 
 /* Onglets de l'espace coach. Tests unitaires, sans navigateur ni serveur :
    E2E_BASE_URL=http://127.0.0.1:9 npx playwright test coach-nav --reporter=list */
 
-function tabNamed(label: string) {
-  const tab = COACH_TABS.find((candidate) => candidate.label === label)
-  if (!tab) throw new Error(`Onglet absent : ${label}`)
+function named(list: typeof COACH_TABS, label: string) {
+  const tab = list.find((candidate) => candidate.label === label)
+  if (!tab) throw new Error(`Entrée absente : ${label}`)
   return tab
 }
 
 test.describe('Navigation coach', () => {
-  test('Trainer et Tracker ouvrent leurs outils', () => {
-    expect(tabNamed('Trainer').href).toBe('/coach/trainer')
-    expect(tabNamed('Tracker').href).toBe('/tracker')
+  test('cinq onglets métier, dans l’ordre', () => {
+    expect(COACH_TABS.map((tab) => tab.label)).toEqual(['Aujourd’hui', 'Élèves', 'Agenda', 'Contenus', 'Revenus'])
+  })
+
+  test('Contenus a sa page et reste actif dans l’éditeur', () => {
+    const contents = named(COACH_TABS, 'Contenus')
+    expect(contents.href).toBe('/coach/formations')
+    for (const pathname of ['/coach/formations', '/coach/formations/new', '/coach/formations/abc']) {
+      expect(isTabActive(contents, pathname), pathname).toBe(true)
+    }
+    expect(isTabActive(contents, '/coach/dashboard')).toBe(false)
+  })
+
+  test('Agenda reste actif sur les anciennes adresses', () => {
+    for (const pathname of ['/coach/agenda', '/coach/requests', '/coach/sessions', '/coach/calendar']) {
+      expect(isTabActive(named(COACH_TABS, 'Agenda'), pathname), pathname).toBe(true)
+    }
+  })
+
+  test('Outils réunit Trainer et Tracker', () => {
+    expect(COACH_TOOLS.map((tool) => tool.href)).toEqual(['/coach/trainer', '/tracker'])
   })
 
   test('Trainer reste actif sur les pages du trainer, côté coach ou non', () => {
     for (const pathname of ['/coach/trainer', '/coach/trainer/ranges', '/trainer', '/trainer/equity']) {
-      expect(isTabActive(tabNamed('Trainer'), pathname), pathname).toBe(true)
+      expect(isTabActive(named(COACH_TOOLS, 'Trainer'), pathname), pathname).toBe(true)
     }
-    expect(isTabActive(tabNamed('Trainer'), '/coach/dashboard')).toBe(false)
+    expect(isTabActive(named(COACH_TOOLS, 'Trainer'), '/coach/dashboard')).toBe(false)
   })
 
   test('Tracker reste actif sur les pages du tracker', () => {
     for (const pathname of ['/tracker', '/tracker/stats']) {
-      expect(isTabActive(tabNamed('Tracker'), pathname), pathname).toBe(true)
+      expect(isTabActive(named(COACH_TOOLS, 'Tracker'), pathname), pathname).toBe(true)
     }
-    expect(isTabActive(tabNamed('Tracker'), '/trainer')).toBe(false)
+    expect(isTabActive(named(COACH_TOOLS, 'Tracker'), '/trainer')).toBe(false)
   })
 
-  test('un lien du menu compte ne double jamais un onglet', () => {
-    const tabHrefs = new Set(COACH_TABS.map((tab) => tab.href))
-    const doubles = accountLinks('coach-1').flatMap((section) => section.links).filter((link) => tabHrefs.has(link.href))
+  test('un lien du menu compte ne double ni un onglet, ni un outil, ni les messages', () => {
+    const taken = new Set([...COACH_TABS, ...COACH_TOOLS].map((tab) => tab.href).concat(MESSAGES_HREF))
+    const doubles = accountLinks('coach-1').flatMap((section) => section.links).filter((link) => taken.has(link.href))
     expect(doubles).toEqual([])
   })
 })

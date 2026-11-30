@@ -50,6 +50,15 @@
   background: var(--coach-amber);
 }
 
+/* Onglet Outils : un bouton au même dessin que les onglets, et son menu */
+.coach-tools { position: relative; height: 100%; }
+.coach-tab-btn { background: none; border: none; cursor: pointer; font-family: inherit; }
+.coach-tools-chevron { color: var(--coach-faint); transition: transform 200ms ease; }
+.coach-tools-panel { width: 190px; left: 0; right: auto; top: calc(100% + 6px); transform-origin: top left; }
+.coach-menu-item[aria-current] { color: var(--coach-cream); font-weight: 650; }
+/* Sur ordinateur, les outils sont dans la barre : la section du menu compte ne sert qu'au téléphone */
+.coach-menu-tools { display: none; }
+
 /* Boutons icône / compte */
 .coach-icon-btn {
   position: relative; width: 34px; height: 34px; border-radius: 9px;
@@ -138,11 +147,11 @@
 .coach-menu-item:hover { background: color-mix(in srgb, var(--overlay) 5%, transparent); color: var(--coach-cream); }
 .coach-menu-danger:hover { background: color-mix(in srgb, var(--error) 8%, transparent); color: var(--error); }
 
-/* Huit onglets : la barre se resserre par paliers, mesurés avec un nom long et deux compteurs « 99+ ». */
-@media (max-width: 1320px) {
+/* La barre se resserre par paliers. */
+@media (max-width: 1240px) {
   .coach-account-name, .coach-account-chevron { display: none; }
 }
-@media (max-width: 1180px) {
+@media (max-width: 1080px) {
   .coach-tab { padding: 0 9px; }
   .coach-tab::after { left: 9px; right: 9px; }
   .coach-tab svg { display: none; }
@@ -154,6 +163,7 @@
 @media (max-width: 960px) {
   .coach-tabs, .coach-account-name, .coach-account-chevron { display: none; }
   .coach-header { padding: 0 16px; }
+  .coach-menu-tools { display: block; }
 
   .coach-bottom-bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 210;
@@ -178,23 +188,7 @@
   .coach-account-panel { right: 0; }
 }
 
-.coach-sheet-backdrop {
-  position: fixed; inset: 0; z-index: 400;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex; align-items: flex-end;
-  animation: coachFade 160ms ease;
-}
-.coach-sheet {
-  width: 100%; max-height: 85vh; overflow-y: auto;
-  padding: 14px 10px calc(16px + env(safe-area-inset-bottom));
-  background: var(--coach-panel);
-  border-top: 1px solid var(--coach-border); border-radius: 20px 20px 0 0;
-  animation: coachSheet 240ms var(--coach-ease);
-}
-@keyframes coachFade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes coachSheet { from { transform: translateY(100%); } to { transform: none; } }
-
 @media (prefers-reduced-motion: reduce) {
-  .coach-popover, .coach-sheet, .coach-sheet-backdrop { animation: none; }
+  .coach-popover { animation: none; }
   .coach-tab::after { transition: none; }
 }

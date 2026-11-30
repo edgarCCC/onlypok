@@ -4,6 +4,8 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import FourAcesLoader from '@/components/FourAcesLoader'
+import { REVIEW_REPLY_MAX_LENGTH } from '@/lib/constants'
+import './reviews.css'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-3)'
@@ -47,6 +49,66 @@ function Stars({ rating, size = 12 }: { rating: number; size?: number }) {
         </svg>
       ))}
     </span>
+  )
+}
+
+/* Réponse publique du coach, sous l'avis. Les commentaires de vidéo n'en ont pas. */
+function ReviewReply({ reviewId, initial }: { reviewId: string; initial: string | null }) {
+  const [saved, setSaved]     = useState(initial ?? '')
+  const [draft, setDraft]     = useState(initial ?? '')
+  const [editing, setEditing] = useState(false)
+  const [busy, setBusy]       = useState(false)
+  const [error, setError]     = useState('')
+
+  const send = async (reply: string) => {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await fetch('/api/coach/reviews/reply', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ review_id: reviewId, reply }),
+      })
+      if (!res.ok) throw new Error(String(res.status))
+      const body = await res.json()
+      setSaved(body.coach_reply ?? '')
+      setDraft(body.coach_reply ?? '')
+      setEditing(false)
+    } catch (err) {
+      console.error('[coach avis] réponse', err instanceof Error ? err.message : err)
+      setError('Ta réponse n’a pas pu être enregistrée. Réessaie.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!editing) {
+    return saved ? (
+      <div className="crev-reply">
+        <p className="t-caps">Ta réponse</p>
+        <p className="crev-reply-text">{saved}</p>
+        <div className="crev-reply-actions">
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setEditing(true)}>Modifier</button>
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={busy} onClick={() => send('')}>Retirer</button>
+        </div>
+        {error && <p className="ui-field-error" role="alert">{error}</p>}
+      </div>
+    ) : (
+      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm crev-reply-open" onClick={() => setEditing(true)}>Répondre</button>
+    )
+  }
+
+  return (
+    <form className="crev-reply" onSubmit={(event) => { event.preventDefault(); if (draft.trim()) void send(draft) }}>
+      <label className="t-caps" htmlFor={`reply-${reviewId}`}>Ta réponse, visible sur ton profil</label>
+      <textarea id={`reply-${reviewId}`} className="crev-reply-input" rows={3} autoFocus maxLength={REVIEW_REPLY_MAX_LENGTH}
+        value={draft} onChange={(event) => setDraft(event.target.value)} />
+      <div className="crev-reply-actions">
+        <button type="submit" className="ui-btn ui-btn-primary ui-btn-sm" disabled={busy || !draft.trim()}>{busy ? 'Envoi…' : 'Publier'}</button>
+        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={busy} onClick={() => { setDraft(saved); setEditing(false); setError('') }}>Annuler</button>
+        <span className="crev-reply-count num">{draft.length} / {REVIEW_REPLY_MAX_LENGTH}</span>
+      </div>
+      {error && <p className="ui-field-error" role="alert">{error}</p>}
+    </form>
   )
 }
 
@@ -128,6 +190,8 @@ function ReviewCard({ r }: { r: any }) {
       ) : (
         <p style={{ fontSize: 13, color: 'var(--text-3)', fontStyle: 'italic', margin: 0 }}>Aucun commentaire.</p>
       )}
+
+      {r.kind === 'review' && r.id && <ReviewReply reviewId={r.id} initial={r.coach_reply ?? null} />}
     </div>
   )
 }
@@ -154,7 +218,7 @@ export default function ReviewsPage() {
           .eq('coach_id', user.id)
           .order('created_at', { ascending: false }),
       ])
-      setReviews(rev ?? [])
+      setReviews((rev ?? []).map((row: any) => ({ ...row, kind: 'review' })))
       setVcoms(vc ?? [])
       setLoading(false)
     })()

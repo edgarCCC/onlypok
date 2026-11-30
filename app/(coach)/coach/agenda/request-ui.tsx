@@ -367,32 +367,17 @@ export function BookingCard({
 }
 
 /* ── Empty state ────────────────────────────────────────────── */
-export function EmptyState({ icon: Ico, color, title, sub }: {
-  icon: React.ElementType
-  color: string
+export function EmptyState({ title, sub }: {
+  icon?: React.ElementType
+  color?: string
   title: string
   sub: string
 }) {
-  const c = { color, title, sub }
+  // Sobre : un titre et une phrase, sans icône dans un rond ni cadre pointillé
   return (
-    <div style={{
-      textAlign: 'center', padding: '80px 24px',
-      background: 'color-mix(in srgb, var(--brand) 2%, transparent)',
-      border: '1px dashed color-mix(in srgb, var(--brand) 8%, transparent)', borderRadius: 18,
-    }}>
-      <div style={{
-        width: 56, height: 56, borderRadius: '50%',
-        background: `color-mix(in srgb, ${c.color} 6%, transparent)`, border: `1px solid color-mix(in srgb, ${c.color} 15%, transparent)`,
-        display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 18px',
-      }}>
-        <Ico size={22} color={c.color} />
-      </div>
-      <h3 style={{ fontSize: 16, fontWeight: 700, color: CREAM, margin: '0 0 8px', letterSpacing: '-0.2px' }}>
-        {c.title}
-      </h3>
-      <p style={{ fontSize: 13, color: SILVER, margin: 0, maxWidth: 360, marginInline: 'auto', lineHeight: 1.5 }}>
-        {c.sub}
-      </p>
+    <div style={{ padding: 'var(--space-12) 0', borderBottom: '1px solid var(--border)' }}>
+      <p style={{ fontSize: 'var(--text-heading)', fontWeight: 600, color: CREAM, margin: '0 0 var(--space-1)' }}>{title}</p>
+      <p style={{ fontSize: 'var(--text-body-dense)', color: SILVER, margin: 0, maxWidth: '60ch' }}>{sub}</p>
     </div>
   )
 }

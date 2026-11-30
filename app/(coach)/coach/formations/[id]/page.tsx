@@ -15,6 +15,8 @@ import SelectInput from '@/components/ui/SelectInput'
 import NumberStepper from '@/components/ui/NumberStepper'
 import VideoUrlCheck from '@/components/formations/VideoUrlCheck'
 import { videoLinkColumns, writeLessonVideo, syncFormationVideo, isVideoLinkRefused } from '@/lib/video-columns'
+import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
+import { coachingPrice, contentNet, formatPrice } from '@/lib/fees'
 
 type Pack = { label: string; hours: number; price: number; desc: string }
 
@@ -347,7 +349,7 @@ export default function EditFormationPage() {
 
         {/* ── Topbar ── */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 36 }}>
-          <Link href="/coach/dashboard"
+          <Link href="/coach/formations"
             style={{ width: 38, height: 38, borderRadius: 10, border: '1px solid color-mix(in srgb, var(--brand) 8%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', textDecoration: 'none', color: SILVER, transition: 'all 0.15s', flexShrink: 0 }}
             onMouseEnter={e => { (e.currentTarget as HTMLElement).style.borderColor = 'color-mix(in srgb, var(--brand) 22%, transparent)'; (e.currentTarget as HTMLElement).style.color = CREAM }}
             onMouseLeave={e => { (e.currentTarget as HTMLElement).style.borderColor = 'color-mix(in srgb, var(--brand) 8%, transparent)'; (e.currentTarget as HTMLElement).style.color = SILVER }}>
@@ -459,6 +461,13 @@ export default function EditFormationPage() {
                   <div>
                     <p style={label()}>Prix (€)</p>
                     <NumberStepper value={formation.price ?? 0} onChange={v => updateField('price', v)} min={0} max={9999} step={5} suffix="€" />
+                    {(formation.price ?? 0) > 0 && (
+                      <p style={{ fontSize: 11, color: 'var(--text-3)', margin: '6px 0 0', lineHeight: 1.5 }}>
+                        {formation.content_type === 'coaching'
+                          ? `Tu touches ce tarif en entier. L’élève paie ${formatPrice(coachingPrice(formation.price ?? 0))}, frais de ${COACHING_FEE_PCT} % compris.`
+                          : `Tu touches ${formatPrice(contentNet(formation.price ?? 0))} par vente, ${CONTENT_FEE_PCT} % de frais déduits.`}
+                      </p>
+                    )}
                   </div>
                   <div>
                     <p style={label()}>Variante</p>
