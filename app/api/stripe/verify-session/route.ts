@@ -5,6 +5,7 @@ import { sendAdminAlertEmail } from '@/lib/email'
 import { recordPurchaseFromSession } from '@/lib/purchases'
 import { ensureCoachingBookings } from '@/lib/bookings'
 import { object, readJsonBody, string } from '@/lib/validate'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 
 // POST /api/stripe/verify-session
 // Fallback: called on success redirect if webhook hasn't fired yet.
@@ -34,6 +35,9 @@ async function handleVerifySession(req: NextRequest) {
     console.error('[verify-session] unauthenticated — cookie missing or expired')
     return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
   }
+
+  const limit = await rateLimitShared(`verify-session:${user.id}`, RATE_LIMITS.verifySession.limit, RATE_LIMITS.verifySession.windowMs)
+  if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   const body = await readJsonBody(req, VerifySessionBody, { tag: 'stripe/verify-session' })
   if (!body.ok) return body.response

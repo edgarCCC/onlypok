@@ -35,6 +35,12 @@ test.describe('Revenus du coach', () => {
     expect(toSale(raw({ amount_paid: null, net_amount: null, platform_fee_pct: null, formations: { title: 'X', content_type: null, price: 30 }, profiles: null }))).toMatchObject({ type: 'formation', gross: 30, net: 30, studentName: 'Élève', studentId: null })
   })
 
+  test('H1 : le type figé à l’achat prime sur le type actuel du contenu', () => {
+    const changed = { id: 'f1', title: 'Coaching MTT', content_type: 'formation', price: 100 }
+    expect(toSale(raw({ content_type: 'coaching', formations: changed })).type).toBe('coaching')
+    expect(toSale(raw({ formations: changed })).type).toBe('formation')
+  })
+
   test('les totaux : brut, commission, net, ce mois, le mois dernier, élèves fidèles', () => {
     const result = totals([
       sale({ gross: 108, fee: 8, net: 100 }), sale({ id: 'b', date: '2026-11-01T09:00:00', studentId: 's1' }),

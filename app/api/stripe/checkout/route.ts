@@ -6,6 +6,7 @@ import { validateSlot, supabaseSlotStore, SLOT_REJECTION_HTTP } from '@/lib/slot
 import { int, object, optional, readJsonBody, string, uuid } from '@/lib/validate'
 import { resolveAppOrigin } from '@/lib/app-origin'
 import { chargeCents } from '@/lib/fees'
+import { checkPack } from '@/lib/coaching-packs'
 import { hasActivePurchase } from '@/lib/purchases'
 import { CGV_VERSION } from '@/lib/constants'
 import { checkoutConsentParams } from './consent'
@@ -72,8 +73,13 @@ export async function POST(req: NextRequest) {
         console.warn('[stripe/checkout] pack inconnu', { formation_id, pack_index, userId: user.id })
         return NextResponse.json({ error: 'Pack inconnu pour cette formation.', code: 'unknown_pack' }, { status: 400 })
       }
-      unitAmount = chargeCents(formation.content_type, pack.price)
-      productName = `${formation.title} — ${pack.label ?? `Pack ${pack_index + 1}`}`
+      const checked = checkPack(pack)
+      if (!checked.ok) {
+        console.warn('[stripe/checkout] pack refusé (M1)', { formation_id, pack_index, reason: checked.reason })
+        return NextResponse.json({ error: 'Ce pack n’est pas valide, préviens le coach.', code: 'invalid_pack' }, { status: 400 })
+      }
+      unitAmount = chargeCents(formation.content_type, checked.pack.price)
+      productName = `${formation.title} — ${checked.pack.label ?? `Pack ${pack_index + 1}`}`
     } else {
       unitAmount = chargeCents(formation.content_type, formation.price)
       productName = formation.title

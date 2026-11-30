@@ -28,8 +28,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Type de fichier non autorisé (images ou PDF uniquement)' }, { status: 400 })
   }
 
-  // Chemin dérivé de l'id user + timestamp + extension SÛRE (jamais du nom client).
-  const path = `${user.id}/${Date.now()}.${detected.ext}`
+  // Nom d'affichage : on repart du nom client mais assaini.
+  const safeName = (file.name || 'fichier').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120)
+  /* M2 : chemin imprévisible (UUID aléatoire) dans un bucket encore public ; extension
+     SÛRE, celle détectée, jamais celle du client. */
+  const baseName = safeName.replace(/\.[^.]*$/, '').slice(0, 80) || 'fichier'
+  const path = `${user.id}/${crypto.randomUUID()}-${baseName}.${detected.ext}`
 
   const admin = createAdminSupabaseClient()
   const { error: uploadError } = await admin.storage
@@ -40,9 +44,6 @@ export async function POST(req: NextRequest) {
     console.error('[upload-message-attachment]', uploadError.message)
     return NextResponse.json({ error: 'Échec de l\'envoi' }, { status: 500 })
   }
-
-  // Nom d'affichage : on repart du nom client mais assaini (jamais réutilisé comme chemin).
-  const safeName = (file.name || 'fichier').replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120)
 
   const { data: urlData } = admin.storage.from('message-attachments').getPublicUrl(path)
   return NextResponse.json({ url: urlData.publicUrl, name: safeName, mime: detected.mime, size: file.size })

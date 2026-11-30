@@ -43,7 +43,7 @@ export async function GET(req: Request) {
     .eq('validation_status', status)
     .order('created_at', { ascending: false })
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) { console.error('[admin/proofs]', error.message); return NextResponse.json({ error: 'Lecture des preuves impossible.' }, { status: 500 }) }
   return NextResponse.json({ proofs: data })
 }
 

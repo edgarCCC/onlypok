@@ -41,9 +41,9 @@ CREATE POLICY "ttx_insert_own" ON tracker_transactions FOR INSERT WITH CHECK (au
 CREATE POLICY "ttx_delete_own" ON tracker_transactions FOR DELETE USING (auth.uid() = user_id);
 `
 
-export async function GET() {
-  // Migration ponctuelle : désactivée en production (404), dispo en preview/local.
-  if (process.env.VERCEL_ENV === 'production') return new NextResponse(null, { status: 404 })
+export async function POST() {
+  // Migration ponctuelle : désactivée hors développement local (404, preview comprise : B4).
+  if (process.env.NODE_ENV !== 'development') return new NextResponse(null, { status: 404 })
   if (!await assertAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   // 1. Supabase Management API (si SUPABASE_MANAGEMENT_TOKEN présent)

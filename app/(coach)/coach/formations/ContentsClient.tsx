@@ -102,7 +102,13 @@ export default function ContentsClient({ initialStatus }: { initialStatus?: stri
     if (!toDelete) return
     setActionError('')
     const { error } = await supabase.from('formations').delete().eq('id', toDelete.id)
-    if (error) { setActionError('Ce contenu n’a pas pu être supprimé. Réessaie.'); setToDelete(null); return }
+    if (error) {
+      /* La base refuse de supprimer un contenu vendu (sql/security-hardening-2026-11.sql). */
+      const hasSales = `${error.message ?? ''} ${error.details ?? ''}`.includes('formation_has_sales')
+      setActionError(hasSales ? 'Ce contenu a des acheteurs : tu peux le dépublier, pas le supprimer.' : 'Ce contenu n’a pas pu être supprimé. Réessaie.')
+      setToDelete(null)
+      return
+    }
     setFormations((previous) => previous.filter((item) => item.id !== toDelete.id))
     setToDelete(null)
   }

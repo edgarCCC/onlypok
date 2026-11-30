@@ -267,9 +267,11 @@ export function ProofsField({ supabase, userId, proofs, onChange, detailed = fal
   }
 
   const patch = async (proof: ProofRow, change: Partial<Pick<ProofRow, 'category' | 'caption'>>) => {
-    onChange(latest.current.map((item) => (item.id === proof.id ? { ...item, ...change } : item)))
+    /* La base repasse une preuve validée « en attente » dès qu'on la modifie (sql/security-hardening-2026-11.sql). */
+    const requeued = proof.validation_status === 'approved' ? { validation_status: 'pending' } : {}
+    onChange(latest.current.map((item) => (item.id === proof.id ? { ...item, ...change, ...requeued } : item)))
     const { error: updateError } = await supabase.from('coach_proofs').update(change).eq('id', proof.id)
-    if (updateError) setError('La modification n’a pas été enregistrée. Réessaie.')
+    if (updateError) setError(updateError.message.includes('proof_locked') ? 'Cette preuve est validée : son image ne peut plus changer. Ajoute-en une nouvelle.' : 'La modification n’a pas été enregistrée. Réessaie.')
   }
 
   return (
@@ -306,6 +308,7 @@ export function ProofsField({ supabase, userId, proofs, onChange, detailed = fal
                         {detailed && (
                           <>
                             <span className="cp-proof-status">{PROOF_STATUS[status] ?? PROOF_STATUS.pending}{status === 'rejected' && proof.rejection_reason ? ` : ${proof.rejection_reason}` : ''}</span>
+                            {status === 'approved' ? <span className="cp-proof-status">Modifier une preuve validée la renvoie en validation.</span> : null}
                             <SelectInput value={category.value} onChange={(value) => void patch(proof, { category: value })} options={PROOF_CATEGORIES.map((item) => ({ value: item.value, label: item.label }))} selectStyle={{ padding: '6px 32px 6px 10px', fontSize: 13 }} />
                             <input className="ui-input" aria-label="Légende" placeholder="Légende, facultatif" defaultValue={proof.caption ?? ''} onBlur={(event) => { if (event.target.value !== (proof.caption ?? '')) void patch(proof, { caption: event.target.value }) }} />
                           </>

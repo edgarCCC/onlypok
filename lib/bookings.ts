@@ -2,6 +2,7 @@ import Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendAdminAlertEmail, sendCoachNewBookingEmail, sendStudentBookingAcceptedEmail } from '@/lib/email'
 import { REQUEST_TTL_HOURS } from '@/lib/requests/expiry'
+import { checkPack } from '@/lib/coaching-packs'
 
 /* Jitsi Meet — repli gratuit sans clé API, nom de room non devinable */
 export function createMeetingUrl(bookingId: string): string {
@@ -45,6 +46,19 @@ export async function createMeetingRoom(bookingId: string, scheduledAt?: string 
    permet de distinguer ce conflit de créneau d'un doublon de stripe_session_id
    (idempotence), qui renvoie lui aussi 23505. */
 export const SLOT_UNIQUE_INDEX = 'bookings_coach_slot_active_uniq'
+
+/* C1 — index unique de l'idempotence (sql/security-hardening-2026-11.sql) :
+     CREATE UNIQUE INDEX bookings_stripe_session_uniq ON bookings(stripe_session_id)
+       WHERE stripe_session_id IS NOT NULL;
+   C'est LA protection contre les séances en double (webhook et verify-session
+   simultanés, ou verify-session lancé N fois). Sans lui, seule la relecture
+   juste avant chaque insertion limite le risque, sans l'exclure. */
+export const STRIPE_SESSION_UNIQUE_INDEX = 'bookings_stripe_session_uniq'
+
+export function isStripeSessionDuplicateError(err: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!err || err.code !== '23505') return false
+  return `${err.message ?? ''} ${err.details ?? ''}`.includes(STRIPE_SESSION_UNIQUE_INDEX)
+}
 
 export function isSlotConflictError(err: { code?: string; message?: string; details?: string } | null | undefined): boolean {
   if (!err || err.code !== '23505') return false
@@ -102,12 +116,19 @@ export async function ensureCoachingBookings(
   ])
   const coachProfile = (coachRes as { data: { coaching_mode: string | null; username: string | null } | null }).data
 
-  let sessionsCount = 1
-  const pack = packIndex !== null && !isNaN(packIndex) && Array.isArray(formation?.coaching_packs)
-    ? (formation!.coaching_packs as { hours?: number; label?: string; price?: number }[])[packIndex]
+  const rawPack: unknown = packIndex !== null && !isNaN(packIndex) && Array.isArray(formation?.coaching_packs)
+    ? (formation!.coaching_packs as unknown[])[packIndex]
     : null
-  if (packIndex !== null && !pack) console.error('[bookings] pack introuvable', { packIndex, formationId })
-  if (pack?.hours && pack.hours > 1) sessionsCount = pack.hours
+  if (packIndex !== null && !rawPack) console.error('[bookings] pack introuvable', { packIndex, formationId })
+  /* M1 : un pack aberrant (heures hors 1..20, prix absurde) ne crée aucune
+     séance. L'appelant journalise et alerte ; le webhook répond 200. */
+  const checked = rawPack ? checkPack(rawPack) : null
+  if (checked && !checked.ok) {
+    console.error('[bookings] pack invalide, aucune séance créée', { sessionId: session.id, formationId, packIndex, reason: checked.reason })
+    return { error: { message: `Pack invalide : ${checked.reason}`, code: 'invalid_pack' } }
+  }
+  const pack = checked?.ok ? checked.pack : null
+  const sessionsCount = pack?.hours ?? 1
 
   /* Idempotence : compter les bookings déjà créés pour ce paiement */
   const [anchorRes, suffixRes] = await Promise.all([
@@ -212,6 +233,13 @@ export async function ensureCoachingBookings(
       stripe_payment_intent_id: paymentIntentId,
       price_paid:               isFirst ? pricePaid : null,
     }
+    /* Relecture juste avant l'insertion (C1) : réduit la fenêtre de course
+       tant que l'index bookings_stripe_session_uniq n'existe pas, sans la fermer. */
+    const { data: already, error: alreadyError } = await admin
+      .from('bookings').select('id').eq('stripe_session_id', row.stripe_session_id).limit(1)
+    if (alreadyError) console.error('[bookings] relecture idempotence en échec:', alreadyError.message)
+    if (already?.length) continue
+
     let { data: inserted, error: bookingError } = await admin
       .from('bookings').insert(row).select('id').single()
 
@@ -232,7 +260,12 @@ export async function ensureCoachingBookings(
     }
 
     if (bookingError) {
-      if (bookingError.code === '23505') continue
+      /* 23505 hors créneau : séance déjà créée par l'autre chemin (index
+         bookings_stripe_session_uniq, ou ancien index unique non nommé). */
+      if (bookingError.code === '23505') {
+        if (!isStripeSessionDuplicateError(bookingError)) console.warn('[bookings] 23505 hors index attendu, traité comme doublon', { sessionId: session.id, message: bookingError.message })
+        continue
+      }
       return { error: { message: bookingError.message, code: bookingError.code }, firstStatus }
     }
     if (isFirst && inserted?.id) await onFirstBookingCreated(inserted.id)

@@ -62,6 +62,16 @@ export async function POST(req: NextRequest) {
        (même chemin que verify-session — idempotence incluse) */
     if (contentType === 'coaching' && coachId) {
       const { error: bookingError } = await ensureCoachingBookings(supabase, session)
+      /* M1 : pack aberrant. Rejouer ne changerait rien : 200 pour que Stripe
+         s'arrête, alerte pour que l'admin rembourse ou corrige le pack. */
+      if (bookingError?.code === 'invalid_pack') {
+        console.error('[stripe/webhook] pack invalide, séances non créées', { session: session.id, formation_id: formationId, erreur: bookingError.message })
+        await sendAdminAlertEmail({
+          subject: 'Webhook Stripe — pack de coaching invalide, séances non créées',
+          details: { stripe_session: session.id, formation_id: formationId, student_id: userId, coach_id: coachId, erreur: bookingError.message },
+        }).catch(() => {})
+        return NextResponse.json({ received: true })
+      }
       if (bookingError) {
         /* Un élève a payé mais sa session n'existe pas : 500 pour que Stripe
            retente (l'idempotence de la lib reprendra où on s'est arrêté). */

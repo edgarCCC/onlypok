@@ -17,6 +17,7 @@ import VideoUrlCheck from '@/components/formations/VideoUrlCheck'
 import { videoLinkColumns, writeLessonVideo, syncFormationVideo, isVideoLinkRefused, readFormationVideoUrl } from '@/lib/video-columns'
 import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
 import { coachingPrice, contentNet, formatPrice } from '@/lib/fees'
+import { PACK_MAX_HOURS } from '@/lib/coaching-packs'
 
 type Pack = { label: string; hours: number; price: number; desc: string }
 
@@ -749,7 +750,7 @@ export default function EditFormationPage() {
                           )}
                         </div>
                         <div className="cedit-3col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 12 }}>
-                          <div><p style={label()}>Heures</p><NumberStepper value={pack.hours} onChange={v => savePacks(packs.map((p, idx) => idx === i ? { ...p, hours: v } : p))} min={1} max={100} step={1} suffix="h" /></div>
+                          <div><p style={label()}>Heures</p><NumberStepper value={pack.hours} onChange={v => savePacks(packs.map((p, idx) => idx === i ? { ...p, hours: v } : p))} min={1} max={PACK_MAX_HOURS} step={1} suffix="h" /></div>
                           <div><p style={label()}>Prix (€)</p><NumberStepper value={pack.price} onChange={v => savePacks(packs.map((p, idx) => idx === i ? { ...p, price: v } : p))} min={0} max={9999} step={5} suffix="€" /></div>
                           <div><p style={label()}>Description</p><input value={pack.desc} onChange={e => savePacks(packs.map((p, idx) => idx === i ? { ...p, desc: e.target.value } : p))} placeholder="Ce que comprend ce pack" style={field()} /></div>
                         </div>

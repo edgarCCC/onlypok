@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
+import { isPurchaseTypeColumnMissing } from '@/lib/purchases'
 
 // GET /api/coach/purchases?limit=20
 // Returns recent purchases of the coach's formations (bypasses RLS)
@@ -29,14 +30,19 @@ export async function GET(req: Request) {
     .order('created_at', { ascending: false })
     .limit(limit)
 
-  let { data: purchases, error } = await read(`${FIELDS}, refunded_at`)
+  let { data: purchases, error } = await read(`${FIELDS}, refunded_at, content_type`)
+  /* H1 : type figé à l'achat. Avant sql/security-hardening-2026-11.sql, repli sur le type actuel du contenu. */
+  if (isPurchaseTypeColumnMissing(error)) {
+    console.error('[coach/purchases] content_type absente (sql/security-hardening-2026-11.sql à exécuter) : type actuel du contenu utilisé')
+    ;({ data: purchases, error } = await read(`${FIELDS}, refunded_at`))
+  }
   /* Avant sql/purchase-refunds.sql, repli sans refunded_at (comme hasActivePurchase) : remboursements non exclus. */
   if (error && (error.code === '42703' || error.code === 'PGRST204') && (error.message ?? '').includes('refunded_at')) {
     console.error('[coach/purchases] refunded_at absente (sql/purchase-refunds.sql à exécuter) : achats remboursés non exclus')
     ;({ data: purchases, error } = await read(FIELDS))
   }
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  if (error) { console.error('[coach/purchases]', error.message); return NextResponse.json({ error: 'Lecture des ventes impossible.' }, { status: 500 }) }
 
   return NextResponse.json({ purchases: purchases ?? [] })
 }

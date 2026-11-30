@@ -12,6 +12,7 @@ import VideoUrlCheck from '@/components/formations/VideoUrlCheck'
 import { videoLinkColumns, writeLessonVideo, syncFormationVideo, isVideoLinkRefused, VIDEO_LINK_REQUIRED } from '@/lib/video-columns'
 import { COACHING_FEE_PCT, CONTENT_FEE_PCT } from '@/lib/constants'
 import { coachingPrice, contentNet, formatPrice } from '@/lib/fees'
+import { PACK_MAX_HOURS } from '@/lib/coaching-packs'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
@@ -638,7 +639,7 @@ function NewFormationInner() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
                                   <OfferStepper onClick={() => setPackages(ps => ps.map((p, j) => j === i ? { ...p, sessions: Math.max(1, p.sessions - 1) } : p))}><Minus size={12} /></OfferStepper>
                                   <span style={{ fontSize: 20, fontWeight: 800, color: CREAM, minWidth: 28, textAlign: 'center' }}>{pkg.sessions}</span>
-                                  <OfferStepper onClick={() => setPackages(ps => ps.map((p, j) => j === i ? { ...p, sessions: p.sessions + 1 } : p))}><Plus size={12} /></OfferStepper>
+                                  <OfferStepper onClick={() => setPackages(ps => ps.map((p, j) => j === i ? { ...p, sessions: Math.min(PACK_MAX_HOURS, p.sessions + 1) } : p))}><Plus size={12} /></OfferStepper>
                                 </div>
                               </div>
                               <div>

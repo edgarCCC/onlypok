@@ -31,7 +31,7 @@ export async function GET(req: Request) {
       .single()
 
     if (error || !profile) {
-      return NextResponse.json({ error: error?.message ?? 'Coach introuvable' }, { status: 404 })
+      return NextResponse.json({ error: 'Coach introuvable' }, { status: 404 })
     }
 
     return NextResponse.json({
@@ -55,7 +55,8 @@ export async function GET(req: Request) {
   ])
 
   if (coachesRes.error) {
-    return NextResponse.json({ error: coachesRes.error.message }, { status: 500 })
+    console.error('[admin/coaches]', coachesRes.error.message)
+    return NextResponse.json({ error: 'Lecture des coachs impossible.' }, { status: 500 })
   }
 
   const formationCounts: Record<string, number> = {}

@@ -9,9 +9,9 @@ const VIOLET = 'var(--brand)'
 const CARD   = 'color-mix(in srgb, var(--brand) 3%, transparent)'
 const BORDER = 'color-mix(in srgb, var(--brand) 8%, transparent)'
 
-// Les routes /api/migrate/* répondent 404 en production : on ne les propose qu'en preview/local.
-// NEXT_PUBLIC_VERCEL_ENV est exposée automatiquement par Vercel (variables système).
-const IS_PRODUCTION = process.env.NEXT_PUBLIC_VERCEL_ENV === 'production'
+// Les routes /api/migrate/* répondent 404 hors développement local (preview comprise, B4) :
+// on ne les propose qu'en local, et toujours en POST.
+const IS_PRODUCTION = process.env.NODE_ENV !== 'development'
 
 const MIGRATIONS = [
   {
@@ -42,7 +42,7 @@ function MigrationCard({ migration }: { migration: typeof MIGRATIONS[0] }) {
   const run = async () => {
     setStatus('running')
     try {
-      const res = await fetch(migration.endpoint)
+      const res = await fetch(migration.endpoint, { method: 'POST' })
       const json = await res.json()
       if (json.ok) {
         setStatus('ok')

@@ -15,6 +15,24 @@ function isLedgerMissing(err: { code?: string } | null): boolean {
   return err.code === '42703' || err.code === 'PGRST204'
 }
 
+/* H1 — formation_purchases.content_type (sql/security-hardening-2026-11.sql) fige le
+   type vendu : le coach peut changer formations.content_type après la vente. Avant
+   le SQL, colonne absente : repli journalisé, l'écriture se refait sans elle. */
+export const isPurchaseTypeColumnMissing = (err: { code?: string; message?: string } | null): boolean =>
+  !!err && (err.code === '42703' || err.code === 'PGRST204') && (err.message ?? '').includes('content_type')
+
+async function writeWithType<E extends { code?: string; message?: string } | null>(
+  fields: Record<string, unknown>,
+  contentType: string | null,
+  write: (fields: Record<string, unknown>) => PromiseLike<{ error: E }>,
+): Promise<{ error: E }> {
+  if (!contentType) return write(fields)
+  const first = await write({ ...fields, content_type: contentType })
+  if (!isPurchaseTypeColumnMissing(first.error)) return first
+  console.error('[purchases] content_type absente (sql/security-hardening-2026-11.sql à exécuter) : type de vente non figé')
+  return write(fields)
+}
+
 const toErr = (e: { message: string; code?: string } | null): PurchaseError =>
   e ? { message: e.message, code: e.code } : null
 
@@ -119,11 +137,11 @@ async function recordPurchaseRow(
     || (legacy.created_at != null && new Date(legacy.created_at).getTime() >= sessionCreatedMs)
   )
   if (legacy && legacyMatches) {
-    const { error } = await admin
+    const { error } = await writeWithType({ stripe_session_id: session.id, ...(amounts ?? {}) }, contentType, fields => admin
       .from('formation_purchases')
-      .update({ stripe_session_id: session.id, ...(amounts ?? {}) })
+      .update(fields)
       .eq('id', legacy.id)
-      .is('stripe_session_id', null)
+      .is('stripe_session_id', null))
     if (!error) return { error: null }
     // 23505 : un autre chemin a enregistré cette session entre-temps — OK
     if (error.code === '23505') return { error: null }
@@ -131,12 +149,12 @@ async function recordPurchaseRow(
   }
 
   /* 3. Nouveau paiement : nouvelle ligne */
-  const { error: insertError } = await admin.from('formation_purchases').insert({
+  const { error: insertError } = await writeWithType({
     formation_id:      formationId,
     user_id:           userId,
     stripe_session_id: session.id,
     ...(amounts ?? {}),
-  })
+  }, contentType, fields => admin.from('formation_purchases').insert(fields))
   if (!insertError) {
     /* after : l'envoi survit à la réponse (Vercel). Le coaching a ses propres emails (lib/bookings.ts). */
     if (contentType !== 'coaching') {

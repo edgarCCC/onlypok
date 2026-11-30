@@ -118,7 +118,7 @@ export function decryptPaymentField(stored: string | null | undefined): string |
     const iv = Buffer.from(ivB64, 'base64')
     const tag = Buffer.from(tagB64, 'base64')
     const ciphertext = Buffer.from(ctB64, 'base64')
-    const decipher = createDecipheriv(ALGO, key, iv)
+    const decipher = createDecipheriv(ALGO, key, iv, { authTagLength: 16 }) // B6 : tag tronqué refusé
     decipher.setAuthTag(tag)
     return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8')
   } catch (err: unknown) {

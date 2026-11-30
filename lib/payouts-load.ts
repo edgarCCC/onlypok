@@ -39,6 +39,10 @@ export const isPayoutsTableMissing = (err: DbError): boolean => !!err && (err.co
 const isRefundColumnMissing = (err: DbError): boolean =>
   !!err && (err.code === '42703' || err.code === 'PGRST204') && (err.message ?? '').includes('refunded_at')
 
+/* Idem lib/purchases.ts (non importé : il tire next/server) : sql/security-hardening-2026-11.sql pas encore exécuté. */
+const isPurchaseTypeColumnMissing = (err: DbError): boolean =>
+  !!err && (err.code === '42703' || err.code === 'PGRST204') && (err.message ?? '').includes('content_type')
+
 type Page<T> = PromiseLike<{ data: T[] | null; error: DbError }>
 
 async function fetchAll<T>(page: (from: number, to: number) => Page<T>): Promise<{ rows: T[]; error: DbError }> {
@@ -63,7 +67,11 @@ async function loadPurchases(admin: SupabaseClient, coachIds?: string[]) {
     if (coachIds) q = q.in('formations.coach_id', coachIds)
     return q.returns<PurchaseRow[]>()
   })
-  const result = await read(`${PURCHASE_FIELDS}, refunded_at`)
+  let result = await read(`${PURCHASE_FIELDS}, refunded_at, content_type`)
+  if (isPurchaseTypeColumnMissing(result.error)) {
+    console.error('[payouts] formation_purchases.content_type absente (sql/security-hardening-2026-11.sql à exécuter) : type actuel du contenu utilisé')
+    result = await read(`${PURCHASE_FIELDS}, refunded_at`)
+  }
   if (isRefundColumnMissing(result.error)) {
     console.error('[payouts] refunded_at absente : sql/purchase-refunds.sql à exécuter')
     throw new PayoutsLoadError('refunds_migration_missing', 'Migration sql/purchase-refunds.sql à lancer')
@@ -125,11 +133,13 @@ export async function loadLedgers(admin: SupabaseClient, coachIds?: string[]): P
 
   for (const p of purchases.rows) {
     if (!p.formations) continue
-    const sale = toSale(p)
+    const saleSessions = p.stripe_session_id ? sessions.get(p.stripe_session_id) ?? [] : []
+    /* H1 : type figé à l'achat ; vente ancienne sans type mais avec des séances = coaching. */
+    const sale = toSale({ ...p, content_type: p.content_type ?? (saleSessions.length > 0 ? 'coaching' : null) })
     ledgerOf(ledgers, p.formations.coach_id).sales.push({
       id: sale.id, type: sale.type, title: sale.title, kind: feeKindOf(sale.type),
       netCents: toCents(sale.net), paidAt: sale.date, refundedAt: p.refunded_at ?? null,
-      sessions: p.stripe_session_id ? sessions.get(p.stripe_session_id) ?? [] : [],
+      sessions: saleSessions,
     })
   }
   for (const r of payouts.rows) {

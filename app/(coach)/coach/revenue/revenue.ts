@@ -10,6 +10,8 @@ export interface RawPurchase {
   amount_paid: number | null; net_amount: number | null; platform_fee_pct: number | null
   /** Absent tant que sql/purchase-refunds.sql n'est pas passé. */
   refunded_at?: string | null
+  /** Type figé au paiement (H1). Absent avant sql/security-hardening-2026-11.sql ou sur une vente ancienne. */
+  content_type?: string | null
   formations?: FormationLite | FormationLite[] | null; profiles?: Buyer | Buyer[] | null
 }
 export type SaleType = 'formation' | 'video' | 'coaching'
@@ -36,11 +38,11 @@ const cents = (value: number) => Math.round(value * 100) / 100
 const monthKey = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
 export const TYPE_LABEL: Record<SaleType, string> = { formation: 'Formation', video: 'Vidéo', coaching: 'Coaching' }
 
-/** Une ligne d'achat devient une vente. Le net enregistré au paiement fait foi ; à défaut, il se recalcule avec les frais. */
+/** Une ligne d'achat devient une vente. Le type figé à l'achat prime sur celui, modifiable, du contenu. Le net enregistré au paiement fait foi ; à défaut, il se recalcule avec les frais. */
 export function toSale(purchase: RawPurchase): Sale {
   const formation = one(purchase.formations)
   const buyer = one(purchase.profiles)
-  const rawType = formation?.content_type
+  const rawType = purchase.content_type ?? formation?.content_type
   const type: SaleType = rawType === 'video' || rawType === 'coaching' ? rawType : 'formation'
   const gross = Number(purchase.amount_paid ?? formation?.price ?? 0) || 0
   /* Un achat ancien sans taux enregistré : 8 % pour le coaching, rien pour un contenu, vendu sans frais à l'époque. */

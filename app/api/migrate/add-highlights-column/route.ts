@@ -8,9 +8,9 @@ const SQL = `
 ALTER TABLE formations ADD COLUMN IF NOT EXISTS highlights jsonb DEFAULT NULL;
 `
 
-export async function GET() {
-  // Migration ponctuelle : désactivée en production (404), dispo en preview/local.
-  if (process.env.VERCEL_ENV === 'production') return new NextResponse(null, { status: 404 })
+export async function POST() {
+  // Migration ponctuelle : désactivée hors développement local (404, preview comprise : B4).
+  if (process.env.NODE_ENV !== 'development') return new NextResponse(null, { status: 404 })
   if (!await assertAdmin()) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   const mgmtToken = process.env.SUPABASE_MANAGEMENT_TOKEN

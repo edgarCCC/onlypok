@@ -48,6 +48,7 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
 /** Limites des routes branchées sur rateLimitShared (clé : `nom:userId`). */
 export const RATE_LIMITS = {
   checkout:            { limit: 10, windowMs: 60_000 },
+  verifySession:       { limit: 10, windowMs: 60_000 },  // C1 : retour de paiement, relu chez Stripe
   bookingAction:       { limit: 20, windowMs: 60_000 },  // confirm-slot, accept, decline, cancel
   upload:              { limit: 20, windowMs: 600_000 },
   coachApply:          { limit: 5,  windowMs: 60_000 },
