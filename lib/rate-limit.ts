@@ -5,7 +5,8 @@
  * serverless : suffit pour les routes publiques peu sensibles.
  * rateLimitShared : compteur partagé dans Supabase (sql/rate-limit.sql), avec
  * repli sur le bucket mémoire si la RPC manque ou échoue (fail-open : une
- * panne Supabase ne doit pas bloquer un paiement).
+ * panne Supabase ne doit pas bloquer un paiement). Avec { failClosed: true },
+ * un échec de la RPC refuse la requête (routes coûteuses : IA).
  */
 
 interface Bucket {
@@ -52,12 +53,14 @@ export const RATE_LIMITS = {
   coachApply:          { limit: 5,  windowMs: 60_000 },
   coachOnboarding:     { limit: 10, windowMs: 60_000 },
   synthesize:          { limit: 15, windowMs: 60_000 },
+  enhanceThumbnail:    { limit: 10, windowMs: 60_000 },  // fetch + sharp, lourd
 } as const
 
 type RateLimitRpc = (fn: 'rate_limit_hit', args: { p_key: string; p_limit: number; p_window_seconds: number }) =>
   PromiseLike<{ data: unknown; error: { message: string } | null }>
 
-let fallbackLogged = false
+const FALLBACK_LOG_INTERVAL_MS = 60_000
+let lastFallbackLog = 0
 
 /**
  * Limite partagée entre instances (table public.rate_limits). `rpc` n'est
@@ -65,6 +68,7 @@ let fallbackLogged = false
  */
 export async function rateLimitShared(
   key: string, limit: number, windowMs: number, rpc?: RateLimitRpc,
+  opts: { failClosed?: boolean } = {},
 ): Promise<RateLimitResult> {
   try {
     if (!rpc) {
@@ -81,11 +85,13 @@ export async function rateLimitShared(
     if (typeof row?.ok !== 'boolean') throw new Error('réponse inattendue')
     return { ok: row.ok, retryAfter: row.ok ? 0 : Math.max(1, Number(row.retry_after) || 1) }
   } catch (err) {
-    if (!fallbackLogged) {
-      fallbackLogged = true
-      console.warn('[rate-limit] rate_limit_hit indisponible (lance sql/rate-limit.sql ?), repli sur la mémoire :',
+    const now = Date.now()
+    if (now - lastFallbackLog >= FALLBACK_LOG_INTERVAL_MS) {
+      lastFallbackLog = now
+      console.warn(`[rate-limit] rate_limit_hit indisponible (lance sql/rate-limit.sql ?), ${opts.failClosed ? 'refus (failClosed)' : 'repli sur la mémoire'} :`,
         err instanceof Error ? err.message : err)
     }
+    if (opts.failClosed) return { ok: false, retryAfter: 30 }
     return rateLimit(key, limit, windowMs)
   }
 }

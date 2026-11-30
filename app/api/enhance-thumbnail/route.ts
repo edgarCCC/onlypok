@@ -3,7 +3,7 @@ import sharp from 'sharp'
 import { createClient } from '@supabase/supabase-js'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { fetchPublicBuffer } from '@/lib/net-guard'
-import { rateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { object, readJsonBody, string, uuid } from '@/lib/validate'
 
 export const maxDuration = 30
@@ -31,8 +31,8 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  // Anti-abus : opération lourde (fetch + sharp). Max 10 / minute / utilisateur.
-  const limit = rateLimit(`enhance:${user.id}`, 10, 60_000)
+  // Anti-abus : opération lourde (fetch + sharp). Limite partagée entre instances (RATE_LIMITS.enhanceThumbnail).
+  const limit = await rateLimitShared(`enhanceThumbnail:${user.id}`, RATE_LIMITS.enhanceThumbnail.limit, RATE_LIMITS.enhanceThumbnail.windowMs)
   if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   const body = await readJsonBody(req, EnhanceBody, { tag: 'enhance-thumbnail' })

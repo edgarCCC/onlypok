@@ -51,8 +51,8 @@ export async function GET() {
 
       await supabase.from('bookings').update({ meeting_url: url }).eq('id', booking.id)
       results.push({ id: booking.id, url })
-    } catch (e: any) {
-      results.push({ id: booking.id, url: '', error: e.message })
+    } catch (e: unknown) {
+      results.push({ id: booking.id, url: '', error: e instanceof Error ? e.message : String(e) })
     }
   }
 

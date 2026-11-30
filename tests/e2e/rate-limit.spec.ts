@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { rateLimit, rateLimitShared, tooManyRequests } from '../../lib/rate-limit'
+import { RATE_LIMITS, rateLimit, rateLimitShared, tooManyRequests } from '../../lib/rate-limit'
 
 /* Rate limiting. Tests unitaires, sans navigateur ni serveur :
    E2E_BASE_URL=http://127.0.0.1:9 npx playwright test rate-limit --reporter=list */
@@ -41,5 +41,36 @@ test.describe('Rate limiting', () => {
     expect((await rateLimitShared(`${key}:b`, 1, 60_000, throwing)).ok).toBe(true)
     expect((await rateLimitShared(`${key}:c`, 1, 60_000, okRpc([]))).ok).toBe(true)
     expect((await rateLimitShared(`${key}:c`, 1, 60_000, okRpc([]))).ok).toBe(false)
+  })
+
+  test('failClosed : refuse avec retryAfter 30 quand la RPC échoue, sans toucher la mémoire', async () => {
+    const key = `t-closed:${Math.random()}`
+    expect(await rateLimitShared(key, 5, 60_000, brokenRpc, { failClosed: true })).toEqual({ ok: false, retryAfter: 30 })
+    const throwing = async () => { throw new Error('réseau') }
+    expect(await rateLimitShared(key, 5, 60_000, throwing, { failClosed: true })).toEqual({ ok: false, retryAfter: 30 })
+    // La RPC saine reste suivie normalement avec failClosed
+    expect(await rateLimitShared(key, 5, 60_000, okRpc([{ ok: true }]), { failClosed: true })).toEqual({ ok: true, retryAfter: 0 })
+  })
+
+  test('journal du repli : au plus une fois par minute', async () => {
+    const warn = console.warn
+    const calls: unknown[] = []
+    console.warn = (...a: unknown[]) => { calls.push(a) }
+    const realNow = Date.now
+    try {
+      let t = realNow() + 10 * 60_000 // au-delà de tout log précédent
+      Date.now = () => t
+      await rateLimitShared('t-log:a', 5, 60_000, brokenRpc)
+      await rateLimitShared('t-log:b', 5, 60_000, brokenRpc)
+      expect(calls.length).toBe(1)
+      t += 61_000
+      await rateLimitShared('t-log:c', 5, 60_000, brokenRpc)
+      expect(calls.length).toBe(2)
+    } finally { console.warn = warn; Date.now = realNow }
+  })
+
+  test('entrée RATE_LIMITS.enhanceThumbnail définie', () => {
+    expect(RATE_LIMITS.enhanceThumbnail.limit).toBeGreaterThan(0)
+    expect(RATE_LIMITS.enhanceThumbnail.windowMs).toBeGreaterThan(0)
   })
 })

@@ -1,6 +1,17 @@
 import { NextResponse } from 'next/server'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 
+interface BookingRow {
+  id: string
+  created_at: string
+  scheduled_at: string | null
+  status: string
+  pack_index: number | null
+  student_id: string | null
+  formations: unknown
+}
+interface NoteRow { id: string; booking_id: string; notes: string | null; tags: string[] | null; progress_score: number | null }
+
 // GET /api/coach/students
 // Returns all purchases + coaching session history with notes for the coach's students
 export async function GET() {
@@ -16,7 +27,7 @@ export async function GET() {
     .select('id')
     .eq('coach_id', user.id)
 
-  const formationIds = (formations ?? []).map((f: any) => f.id)
+  const formationIds = (formations ?? []).map((f: { id: string }) => f.id)
 
   // Achats non remboursés. Avant sql/purchase-refunds.sql, repli sans refunded_at (comme hasActivePurchase).
   const readPurchases = async () => {
@@ -46,14 +57,14 @@ export async function GET() {
 
   // bookings n'a pas de clé étrangère vers profiles : jointure impossible côté
   // PostgREST (PGRST200, la requête entière échouait). Profils lus à part.
-  const studentIds = [...new Set(bookings.map((b: any) => b.student_id).filter(Boolean))]
+  const studentIds = [...new Set(bookings.map((b: BookingRow) => b.student_id).filter(Boolean))]
   const { data: studentProfiles } = studentIds.length
     ? await admin.from('profiles').select('id, username, avatar_url').in('id', studentIds)
     : { data: [] }
-  const profileMap = new Map((studentProfiles ?? []).map((p: any) => [p.id, p]))
+  const profileMap = new Map((studentProfiles ?? []).map((p: { id: string }) => [p.id, p] as const))
 
   // Fetch coaching_sessions notes for all bookings
-  const bookingIds = bookings.map((b: any) => b.id)
+  const bookingIds = bookings.map((b: BookingRow) => b.id)
   const { data: sessionNotes } = bookingIds.length
     ? await admin
         .from('coaching_sessions')
@@ -61,9 +72,9 @@ export async function GET() {
         .in('booking_id', bookingIds)
     : { data: [] }
 
-  const notesMap = new Map((sessionNotes ?? []).map((n: any) => [n.booking_id, n]))
+  const notesMap = new Map((sessionNotes ?? []).map((n: NoteRow) => [n.booking_id, n] as const))
 
-  const enrichedBookings = bookings.map((b: any) => ({
+  const enrichedBookings = bookings.map((b: BookingRow) => ({
     id: b.id,
     created_at: b.created_at,
     scheduled_at: b.scheduled_at,
@@ -71,7 +82,7 @@ export async function GET() {
     pack_index: b.pack_index,
     student_id: b.student_id,
     formation: Array.isArray(b.formations) ? b.formations[0] ?? null : b.formations ?? null,
-    student: profileMap.get(b.student_id) ?? null,
+    student: profileMap.get(b.student_id ?? '') ?? null,
     notes: notesMap.get(b.id)?.notes ?? '',
     tags: notesMap.get(b.id)?.tags ?? [],
     progress_score: notesMap.get(b.id)?.progress_score ?? null,

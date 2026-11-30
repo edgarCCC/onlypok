@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     if (error || !formation) return NextResponse.json({ error: 'Formation not found' }, { status: 404 })
 
     const coachAvatar = (() => {
-      const c = (formation as any).coach
+      const c = (formation as { coach?: { avatar_url?: string } | { avatar_url?: string }[] | null }).coach
       return Array.isArray(c) ? c[0]?.avatar_url : c?.avatar_url
     })()
 
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
     // une origine connue de l'application, sinon NEXT_PUBLIC_APP_URL (lib/app-origin.ts).
     const origin = resolveAppOrigin(req)
 
-    const coachId    = (formation as any).coach_id ?? ''
+    const coachId    = (formation as { coach_id?: string | null }).coach_id ?? ''
     const isCoaching = formation.content_type === 'coaching'
 
     if (isCoaching && !coachId) {

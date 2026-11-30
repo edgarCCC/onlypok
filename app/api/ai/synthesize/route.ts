@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   // Anti-abus (brûlage de crédits API) : 15 synthèses / minute / utilisateur.
-  const limit = await rateLimitShared(`synthesize:${user.id}`, RATE_LIMITS.synthesize.limit, RATE_LIMITS.synthesize.windowMs)
+  const limit = await rateLimitShared(`synthesize:${user.id}`, RATE_LIMITS.synthesize.limit, RATE_LIMITS.synthesize.windowMs, undefined, { failClosed: true })
   if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   const body = await readJsonBody(req, SynthesizeBody, { tag: 'ai/synthesize', maxBytes: MAX_BODY_BYTES })
