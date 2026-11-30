@@ -11,7 +11,7 @@ import { useUser } from '@/hooks/useUser'
 const TABS = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/formations', label: 'Marketplace' },
-  { href: '/train', label: 'Trainer' },
+  { href: '/trainer', label: 'Trainer' },
   { href: '/tracker', label: 'Tracker' },
   { href: '/schedule', label: 'Planning' },
   { href: '/messages', label: 'Messages' },
@@ -19,7 +19,6 @@ const TABS = [
 const ROLE_LABEL: Record<string, string> = { coach: 'Coach', admin: 'Admin' }
 
 function isTabActive(pathname: string, href: string) {
-  if (href === '/train') return pathname === '/train' || pathname.startsWith('/train/') || pathname === '/trainer' || pathname.startsWith('/trainer/')
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 

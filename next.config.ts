@@ -55,8 +55,12 @@ const nextConfig: NextConfig = {
     ],
   },
   async redirects() {
-    // Ancien tracker (/track) remplacé par /tracker.
-    return [{ source: '/track', destination: '/tracker', permanent: true }];
+    // Ancien tracker (/track) remplacé par /tracker. Un seul trainer élève : /trainer (N6 ; /coach/trainer gardé, en attente d'Edgar) ; mêmes sous-pages (ranges, equity, quiz).
+    return [
+      { source: '/track', destination: '/tracker', permanent: true },
+      { source: '/train', destination: '/trainer', permanent: true },
+      { source: '/train/:path*', destination: '/trainer/:path*', permanent: true },
+    ];
   },
   async headers() {
     return [{ source: '/(.*)', headers: SECURITY_HEADERS }];

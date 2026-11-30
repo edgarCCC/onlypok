@@ -264,7 +264,7 @@ export default function StudentDashboard() {
                     <p className="t-heading">Un drill de ranges pour commencer</p>
                     <p className="t-2 sd-todo-detail">Tu joues vingt mains, tu vois tout de suite où tu te trompes.</p>
                   </div>
-                  <Link href="/train/ranges" className="ui-btn ui-btn-primary">Lancer le drill</Link>
+                  <Link href="/trainer/ranges" className="ui-btn ui-btn-primary">Lancer le drill</Link>
                 </li>
                 <li className="sd-todo">
                   <div className="sd-todo-text">
@@ -344,8 +344,8 @@ export default function StudentDashboard() {
           <section aria-labelledby="sd-tools" className="sd-section">
             <h2 id="sd-tools" className="t-caps sd-label">Outils</h2>
             <ul className="sd-rows">
-              <li><Link href="/train/ranges" className="sd-row"><span className="sd-row-title">Entraîneur de ranges<span className="sd-row-sub">Drill, explorateur</span></span></Link></li>
-              <li><Link href="/train/equity" className="sd-row"><span className="sd-row-title">Équité<span className="sd-row-sub">Calcul et estimation</span></span></Link></li>
+              <li><Link href="/trainer/ranges" className="sd-row"><span className="sd-row-title">Entraîneur de ranges<span className="sd-row-sub">Drill, explorateur</span></span></Link></li>
+              <li><Link href="/trainer/equity" className="sd-row"><span className="sd-row-title">Équité<span className="sd-row-sub">Calcul et estimation</span></span></Link></li>
               <li><Link href="/tracker" className="sd-row"><span className="sd-row-title">Tracker<span className="sd-row-sub">Bankroll, résultats, stats</span></span></Link></li>
             </ul>
           </section>

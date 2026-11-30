@@ -58,7 +58,7 @@ export default function MarketplaceEmpty({ kind, role, filterLabel, onClearFilte
             ? <Button href="/coach/formations">Publie ton premier contenu</Button>
             : <Button href="/become-coach">Tu es coach ? Propose tes contenus</Button>}
           {role === 'student' && (
-            <Button variant="link" href="/train" arrow="right">Travaille tes ranges au trainer</Button>
+            <Button variant="link" href="/trainer" arrow="right">Travaille tes ranges au trainer</Button>
           )}
         </div>
       }>
