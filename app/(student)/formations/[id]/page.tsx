@@ -1,4 +1,7 @@
+import { cache } from 'react'
+import type { Metadata } from 'next'
 import Stripe from 'stripe'
+import { clip, TITLE_MAX, DESCRIPTION_MAX } from '@/lib/seo'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 import { hasActivePurchase, recordPurchaseFromSession } from '@/lib/purchases'
 import { readFormationVideoUrl } from '@/lib/video-columns'
@@ -43,6 +46,44 @@ async function isAdmin(supabase: ServerSupabase, userId: string): Promise<boolea
   return data?.role === 'admin'
 }
 
+/* Une seule lecture par requête, partagée par generateMetadata et la page. */
+const getFormation = cache(async (id: string) => {
+  const supabase = await createServerSupabaseClient()
+  return supabase
+    .from('formations')
+    .select('*, coach:profiles(id, username, bio, avatar_url, created_at, variants, years_experience, rooms, advantages, target_players, is_pro)')
+    .eq('id', id)
+    .single()
+})
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params
+  const { data: f } = await getFormation(id)
+  if (!f) return { robots: { index: false, follow: false } }
+
+  const coachName: string | null = f.coach?.username ?? null
+  const title = clip(f.title ?? 'Formation poker', TITLE_MAX)
+  const base = typeof f.description === 'string' && f.description.trim()
+    ? f.description
+    : `${f.title}${coachName ? ` par ${coachName}` : ''} sur OnlyPok. Apprends des meilleurs, progresse vite.`
+  const description = clip(base, DESCRIPTION_MAX)
+  const thumbnail: string | null = f.thumbnail_url ?? null
+
+  return {
+    title,
+    description,
+    alternates: { canonical: `/formations/${id}` },
+    robots: f.published ? undefined : { index: false, follow: false },
+    openGraph: {
+      title,
+      description,
+      url: `/formations/${id}`,
+      type: 'website',
+      ...(thumbnail ? { images: [{ url: thumbnail }] } : {}),
+    },
+  }
+}
+
 export default async function FormationDetailPage({
   params,
   searchParams,
@@ -54,11 +95,7 @@ export default async function FormationDetailPage({
   const { payment, session_id } = await searchParams
   const supabase = await createServerSupabaseClient()
 
-  const { data: formation, error } = await supabase
-    .from('formations')
-    .select('*, coach:profiles(id, username, bio, avatar_url, created_at, variants, years_experience, rooms, advantages, target_players, is_pro)')
-    .eq('id', id)
-    .single()
+  const { data: formation, error } = await getFormation(id)
 
   if (error || !formation) notFound()
 

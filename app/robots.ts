@@ -1,7 +1,8 @@
+import { getAppUrl } from '@/lib/app-origin'
 import type { MetadataRoute } from 'next'
 import { PROTECTED_ROUTES } from '@/lib/routes'
 
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? 'https://onlypok.com'
+const BASE_URL = getAppUrl()
 
 export default function robots(): MetadataRoute.Robots {
   return {

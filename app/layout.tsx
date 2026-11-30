@@ -1,3 +1,4 @@
+import { getAppUrl } from '@/lib/app-origin'
 import type { Metadata } from 'next'
 import { Unbounded } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
@@ -13,7 +14,7 @@ const unbounded = Unbounded({
 })
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? 'https://onlypok.com'),
+  metadataBase: new URL(getAppUrl()),
   title: {
     default: 'OnlyPok — La plateforme des joueurs de poker',
     template: '%s — OnlyPok',
