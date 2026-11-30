@@ -92,7 +92,7 @@ export default function PurchaseSidebar({ formation, contentType, typeColor, pac
   freeLessons: number
 }) {
   return (
-    <div style={{ position: 'sticky', top: 200 }}>
+    <div className="formation-purchase">
       <div className="market-card" style={{
         background: 'var(--surface)',
         border: '1.5px solid var(--forest)',

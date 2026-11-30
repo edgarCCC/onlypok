@@ -21,6 +21,7 @@ import { SalesVideoSection } from './VideoPreview'
 import ProgramSection from './ProgramSection'
 import ScheduleCalendar from './ScheduleCalendar'
 import PurchaseSidebar, { CreditConfirmModal } from './PurchaseSidebar'
+import './formation-detail.css'
 import ReviewSection, { ReviewModal, reviewInsertErrorMessage } from './ReviewSection'
 import CoachPresentation from './CoachPresentation'
 import { coachingPrice, priceText } from '@/lib/fees'
@@ -439,9 +440,7 @@ export default function FormationDetailClient({
       />
 
       {/* ══ BODY ══ */}
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto',
-        padding: '0 40px 100px', display: 'grid', gridTemplateColumns: '1fr 360px',
-        gap: 64, alignItems: 'start' }}>
+      <div className="formation-body" style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto' }}>
 
         {/* ── Colonne gauche ── */}
         <div>
@@ -470,7 +469,7 @@ export default function FormationDetailClient({
                   : HIGHLIGHTS.filter(h => ['structured','lifetime','refund'].includes(h.id))
             return (
               <div style={{ padding: '36px 0', borderBottom: '1px solid color-mix(in srgb, var(--brand) 6%, transparent)' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(chosen.length, 3)}, 1fr)`, gap: 2 }}>
+                <div className="formation-highlights" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(chosen.length, 3)}, 1fr)`, gap: 2 }}>
                   {chosen.map((h, i) => (
                     <div key={h.id} style={{
                       display: 'flex', flexDirection: 'column', gap: 14,
@@ -587,7 +586,7 @@ export default function FormationDetailClient({
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 24 }}>
                 <h2 style={{ fontSize: 22, fontWeight: 800, color: CREAM, letterSpacing: '-0.5px', margin: 0 }}>Packs disponibles</h2>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, 1fr)`, gap: 12 }}>
+              <div className="formation-highlights" style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, 1fr)`, gap: 12 }}>
                 {packs.map((pack: any, i: number) => {
                   const displayPrice = coachingPrice(Number(pack.price))
                   return (

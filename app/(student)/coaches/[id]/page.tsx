@@ -14,6 +14,7 @@ import FourAcesLoader from '@/components/FourAcesLoader'
 import RoleHeader from '@/components/layout/RoleHeader'
 import { useUser } from '@/hooks/useUser'
 import { coachingPrice, coachingPriceText, priceText, publicPrice } from '@/lib/fees'
+import './coach-profile.css'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
@@ -310,7 +311,7 @@ export default function CoachProfilePage() {
         </div>
 
         {/* ── Main grid ────────────────────────────────────────────────── */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 300px', gap: 20, alignItems: 'start' }}>
+        <div className="coach-profile-grid">
 
           {/* LEFT — scrollable content */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -447,7 +448,7 @@ export default function CoachProfilePage() {
           </div>
 
           {/* RIGHT — sticky sidebar */}
-          <div style={{ position: 'sticky', top: 24, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="coach-profile-aside" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
 
             {/* Offres de coaching */}
             {coachingFormations.length > 0 && (

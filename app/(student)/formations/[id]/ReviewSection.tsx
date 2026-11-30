@@ -167,7 +167,7 @@ export function RatingDetailFull({ avgRating, distribution, categoryAvgs, accent
       <div style={{ borderTop: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', marginBottom: 28 }} />
 
       {/* ── Grille : distribution + 6 catégories ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '170px repeat(6, 1fr)', gap: 0 }}>
+      <div className="formation-ratings" style={{ display: 'grid', gridTemplateColumns: '170px repeat(6, 1fr)', gap: 0 }}>
 
         {/* Colonne distribution */}
         <div style={{ paddingRight: 24 }}>
@@ -358,7 +358,7 @@ export default function ReviewSection({ reviews, avgRating, distribution, catego
   videoUrl: string | null
 }) {
   return (
-    <div id="comments-section" style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '0 40px 100px' }}>
+    <div id="comments-section" className="formation-gutter" style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '0 40px 100px' }}>
       <div style={{ borderTop: '1px solid color-mix(in srgb, var(--brand) 6%, transparent)', paddingTop: 64 }}>
 
         {/* En-tête avis */}

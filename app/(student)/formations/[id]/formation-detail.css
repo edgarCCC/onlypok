@@ -1,0 +1,62 @@
+/* Mise en page de la fiche formation : 2 colonnes sur bureau, 1 seule sous 900 px */
+.formation-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 64px;
+  align-items: start;
+  padding: 0 40px 100px;
+}
+
+.formation-purchase {
+  position: sticky;
+  top: 200px;
+}
+
+@media (max-width: 900px) {
+  .formation-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 0 16px 72px;
+  }
+
+  /* Le bloc d'achat remonte juste après l'en-tête (titre, prix) */
+  .formation-purchase {
+    position: static;
+    order: -1;
+  }
+
+  .formation-purchase button {
+    min-height: 44px;
+  }
+}
+
+/* Blocs pleine largeur de la fiche (en-tête, coach, avis) : mêmes marges que le corps.
+   !important : ces composants gardent leurs styles en ligne pour le bureau. */
+@media (max-width: 900px) {
+  .formation-gutter {
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .formation-coach-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 32px !important;
+  }
+
+  .formation-ratings {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    row-gap: 24px !important;
+  }
+
+  .formation-ratings > :first-child {
+    grid-column: 1 / -1;
+    padding-right: 0 !important;
+  }
+}
+
+/* Points forts et forfaits : une carte par ligne sur téléphone */
+@media (max-width: 600px) {
+  .formation-highlights {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

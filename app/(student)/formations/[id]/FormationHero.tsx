@@ -20,7 +20,7 @@ export default function FormationHero({ formation, contentType, typeColor, varia
   onOpenProofModal: () => void
 }) {
   return (
-    <div style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '28px 40px 0' }}>
+    <div className="formation-gutter" style={{ position: 'relative', zIndex: 1, maxWidth: 1100, margin: '0 auto', padding: '28px 40px 0' }}>
 
       {/* Badges */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>

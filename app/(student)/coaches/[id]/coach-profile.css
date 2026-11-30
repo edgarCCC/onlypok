@@ -1,0 +1,29 @@
+/* Mise en page du profil coach : 2 colonnes sur bureau, 1 seule sous 900 px */
+.coach-profile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 20px;
+  align-items: start;
+}
+
+.coach-profile-aside {
+  position: sticky;
+  top: 24px;
+}
+
+@media (max-width: 900px) {
+  .coach-profile-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Le bloc de réservation passe juste après l'en-tête du coach */
+  .coach-profile-aside {
+    position: static;
+    order: -1;
+  }
+
+  .coach-profile-aside a,
+  .coach-profile-aside select {
+    min-height: 44px;
+  }
+}

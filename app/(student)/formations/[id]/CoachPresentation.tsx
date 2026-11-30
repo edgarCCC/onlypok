@@ -17,13 +17,13 @@ export default function CoachPresentation({ coach, typeColor, avgRating, reviewC
   onOpenProofModal: () => void
 }) {
   return (
-    <div style={{ maxWidth: 1100, margin: '0 auto', padding: '0 40px 120px' }}>
+    <div className="formation-gutter" style={{ maxWidth: 1100, margin: '0 auto', padding: '0 40px 120px' }}>
       <div style={{ borderTop: '1px solid color-mix(in srgb, var(--brand) 6%, transparent)', paddingTop: 64 }}>
         <h2 style={{ fontSize: 28, fontWeight: 600, color: CREAM, letterSpacing: '-0.7px', margin: '0 0 36px' }}>
           Fais connaissance avec ton coach
         </h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: 48, alignItems: 'start' }}>
+        <div className="formation-coach-grid" style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: 48, alignItems: 'start' }}>
 
           {/* ── Colonne gauche : avatar + stats ── */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
