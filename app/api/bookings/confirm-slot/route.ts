@@ -4,6 +4,7 @@ import { sendCoachSlotConfirmedEmail, sendStudentSlotConfirmedEmail } from '@/li
 import { isSlotConflictError } from '@/lib/bookings'
 import { validateSlot, supabaseSlotStore, SLOT_REJECTION_HTTP } from '@/lib/slots'
 import { object, readJsonBody, string, uuid } from '@/lib/validate'
+import { isPackExpired, packAnchorSessionId, packValidUntil } from '@/lib/packs'
 
 // POST /api/bookings/confirm-slot
 // Body: { booking_id, scheduled_at }
@@ -27,7 +28,7 @@ export async function POST(req: NextRequest) {
   // Verify ownership and current status
   const { data: booking } = await supabase
     .from('bookings')
-    .select('id, student_id, coach_id, formation_id, status')
+    .select('id, student_id, coach_id, formation_id, status, created_at, stripe_session_id')
     .eq('id', booking_id)
     .eq('student_id', user.id)
     .eq('status', 'paid_pending_schedule')
@@ -42,6 +43,21 @@ export async function POST(req: NextRequest) {
   // Service-role : la RLS cache à l'élève les réservations des autres élèves,
   // un client user-scoped ne verrait donc jamais le conflit.
   const admin = createAdminSupabaseClient()
+
+  // F2 — pack valable 6 mois à partir de l'achat : date de la 1re séance du pack (les
+  // séances 2..n peuvent avoir été créées plus tard, par la réparation de verify-session).
+  let paidAt: string = booking.created_at
+  const anchorSessionId = packAnchorSessionId(booking.stripe_session_id)
+  if (anchorSessionId && anchorSessionId !== booking.stripe_session_id) {
+    const { data: anchor } = await admin.from('bookings').select('created_at')
+      .eq('stripe_session_id', anchorSessionId).eq('student_id', user.id).maybeSingle()
+    if (anchor?.created_at && new Date(anchor.created_at) < new Date(paidAt)) paidAt = anchor.created_at
+  }
+  const validUntil = packValidUntil(paidAt)
+  if (validUntil && isPackExpired(paidAt)) {
+    return NextResponse.json({ error: `Ton pack a expiré le ${validUntil.short}.`, code: 'pack_expired' }, { status: 409 })
+  }
+
   if (!booking.coach_id) {
     console.error('[confirm-slot] réservation sans coach_id, créneau refusé', { booking_id, userId: user.id })
     return NextResponse.json({ error: 'Cette réservation n’a pas de coach associé : contacte le support.' }, { status: 400 })
@@ -62,6 +78,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: message, code: slot.reason }, { status })
   }
   const scheduledAt = slot.scheduledAt
+  if (validUntil && isPackExpired(paidAt, new Date(scheduledAt))) {
+    return NextResponse.json({ error: `Ton pack est valable jusqu’au ${validUntil.short} : choisis un créneau avant cette date.`, code: 'pack_expired' }, { status: 409 })
+  }
 
   // Move to pending_coach_approval with the proposed slot (écriture service-role :
   // aucune écriture client n'est autorisée sur bookings — RLS)

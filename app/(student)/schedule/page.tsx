@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { fetchTakenSlots } from '../formations/[id]/shared'
 import { generateWeeklySlots, timeZoneNotice, shortTimeZoneName, getLocalTimeZone, DEFAULT_COACH_TIMEZONE, COACH_APPROVAL_HOURS } from '@/lib/timezone'
+import { isPackExpired, packAnchorSessionId, packValidUntil } from '@/lib/packs'
 import { MIN_LEAD_MINUTES } from '@/lib/slots'
 import {
   Calendar, Clock, CheckCircle, AlertCircle, ChevronLeft, ChevronRight,
@@ -278,6 +279,10 @@ function Dashboard() {
   const now         = new Date()
   const awaiting    = bookings.filter(b => b.status === 'pending_coach_approval')
   const pending     = bookings.filter(b => b.status === 'paid_pending_schedule')
+  /* F2 — date d'achat du pack : la plus ancienne séance du même paiement */
+  const packPaidAt = (b: Booking): string => bookings
+    .filter(o => packAnchorSessionId(o.stripe_session_id) === packAnchorSessionId(b.stripe_session_id) && !!b.stripe_session_id)
+    .reduce((min, o) => (new Date(o.created_at) < new Date(min) ? o.created_at : min), b.created_at)
   const scheduled   = bookings.filter(b => b.status === 'scheduled')
   const upcoming    = scheduled.filter(b => !!b.scheduled_at && new Date(b.scheduled_at) > now)
   const pastSched   = scheduled.filter(b => !b.scheduled_at || new Date(b.scheduled_at) <= now)
@@ -371,7 +376,11 @@ function Dashboard() {
           <div style={{ marginBottom: 36 }}>
             <SectionLabel text="À planifier" color={AMBER} count={pending.length} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {pending.map(b => (
+              {pending.map(b => {
+                const paidAt  = packPaidAt(b)
+                const expired = isPackExpired(paidAt, now)
+                const until   = packValidUntil(paidAt)
+                return (
                 <Card key={b.id} accent>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                     <div style={{ width: 36, height: 36, borderRadius: 9, background: `color-mix(in srgb, ${AMBER} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${AMBER} 19%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
@@ -380,19 +389,27 @@ function Dashboard() {
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
                         <span style={{ fontSize: 14, fontWeight: 700, color: CREAM }}>{b.formation?.title ?? 'Session coaching'}</span>
-                        <StatusBadge status={b.status} />
+                        {expired
+                          ? <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--text) 6%, transparent)', color: SILVER, border: '1px solid color-mix(in srgb, var(--text) 14%, transparent)' }}>Expirée</span>
+                          : <StatusBadge status={b.status} />}
                       </div>
                       <span style={{ fontSize: 12, color: SILVER }}>Coach : {b.coach?.username ?? '—'} · Aucun créneau sélectionné</span>
+                      {until && (
+                        <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--text-3)' }}>
+                          {expired ? `Pack expiré le ${until.long}` : `Valable jusqu’au ${until.long}`}
+                        </p>
+                      )}
                     </div>
-                    <button
+                    {!expired && <button
                       onClick={() => router.push(`/schedule?coach_id=${b.coach_id}&formation_id=${b.formation_id}`)}
                       style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 9, background: `color-mix(in srgb, ${AMBER} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${AMBER} 21%, transparent)`, color: AMBER, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
                     >
                       Choisir un créneau <ArrowRight size={12} />
-                    </button>
+                    </button>}
                   </div>
                 </Card>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
