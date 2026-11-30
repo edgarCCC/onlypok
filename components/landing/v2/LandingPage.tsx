@@ -7,6 +7,7 @@ import Faq from './Faq'
 import FinalCta from './FinalCta'
 import Footer from './Footer'
 import Hero from './Hero'
+import LandingJsonLd from './LandingJsonLd'
 import Navbar from './Navbar'
 import Pillars, { PillarIndex } from './Pillars'
 import Showcase from './Showcase'
@@ -20,6 +21,7 @@ export interface LandingPageProps {
 export default function LandingPage({ showcase, year }: LandingPageProps) {
   return (
     <div className="ui-page theme-sand">
+      <LandingJsonLd />
       <a className="lp-skip" href="#main">Aller au contenu</a>
       <Navbar />
       <main id="main">

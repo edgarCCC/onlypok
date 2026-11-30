@@ -1,4 +1,3 @@
-import { cache } from 'react'
 import type { Metadata } from 'next'
 import Stripe from 'stripe'
 import { clip, TITLE_MAX, DESCRIPTION_MAX } from '@/lib/seo'
@@ -6,6 +5,8 @@ import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/sup
 import { hasActivePurchase, recordPurchaseFromSession } from '@/lib/purchases'
 import { readFormationVideoUrl } from '@/lib/video-columns'
 import FormationDetailClient from './FormationDetailClient'
+import FormationJsonLd from './FormationJsonLd'
+import { getFormation } from './get-formation'
 import { notFound } from 'next/navigation'
 
 type ServerSupabase = Awaited<ReturnType<typeof createServerSupabaseClient>>
@@ -46,16 +47,6 @@ async function isAdmin(supabase: ServerSupabase, userId: string): Promise<boolea
   return data?.role === 'admin'
 }
 
-/* Une seule lecture par requête, partagée par generateMetadata et la page. */
-const getFormation = cache(async (id: string) => {
-  const supabase = await createServerSupabaseClient()
-  return supabase
-    .from('formations')
-    .select('*, coach:profiles(id, username, bio, avatar_url, created_at, variants, years_experience, rooms, advantages, target_players, is_pro)')
-    .eq('id', id)
-    .single()
-})
-
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
   const { data: f } = await getFormation(id)
@@ -67,7 +58,6 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     ? f.description
     : `${f.title}${coachName ? ` par ${coachName}` : ''} sur OnlyPok. Apprends des meilleurs, progresse vite.`
   const description = clip(base, DESCRIPTION_MAX)
-  const thumbnail: string | null = f.thumbnail_url ?? null
 
   return {
     title,
@@ -79,7 +69,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
       description,
       url: `/formations/${id}`,
       type: 'website',
-      ...(thumbnail ? { images: [{ url: thumbnail }] } : {}),
+      // pas d'images ici : opengraph-image.tsx de ce segment fournit l'image
     },
   }
 }
@@ -180,16 +170,19 @@ export default async function FormationDetailPage({
     : null
 
   return (
-    <FormationDetailClient
-      formationId={id}
-      initialFormation={publicFormation}
-      videoUrl={videoUrl}
-      initialChapters={chapters}
-      initialReviews={reviews}
-      initialProofs={proofs}
-      initialCoCoaches={coCoaches}
-      initialHasPurchased={hasPurchased}
-      initialUserHasReview={userHasReview}
-    />
+    <>
+      {formation.published ? <FormationJsonLd id={id} formation={formation} /> : null}
+      <FormationDetailClient
+        formationId={id}
+        initialFormation={publicFormation}
+        videoUrl={videoUrl}
+        initialChapters={chapters}
+        initialReviews={reviews}
+        initialProofs={proofs}
+        initialCoCoaches={coCoaches}
+        initialHasPurchased={hasPurchased}
+        initialUserHasReview={userHasReview}
+      />
+    </>
   )
 }
