@@ -43,6 +43,12 @@ test.describe('Revenus du coach', () => {
     expect(result).toMatchObject({ gross: 255, fees: 8, net: 247, sales: 4, averageNet: 61.75, thisMonth: 149, lastMonth: 49, students: 2, returning: 1 })
   })
 
+  test('un achat remboursé n’est pas compté dans le net', () => {
+    const sales = [raw({}), raw({ id: 'p2', refunded_at: '2026-11-06T10:00:00' })].map(toSale)
+    expect(sales[1].refunded).toBe(true)
+    expect(totals(sales, NOW)).toMatchObject({ net: 100, sales: 1 })
+  })
+
   test('aucune vente : des zéros, pas de moyenne', () => {
     expect(totals([], NOW)).toMatchObject({ net: 0, sales: 0, averageNet: null, students: 0 })
   })

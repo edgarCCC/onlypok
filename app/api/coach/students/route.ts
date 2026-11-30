@@ -18,15 +18,22 @@ export async function GET() {
 
   const formationIds = (formations ?? []).map((f: any) => f.id)
 
+  // Achats non remboursés. Avant sql/purchase-refunds.sql, repli sans refunded_at (comme hasActivePurchase).
+  const readPurchases = async () => {
+    const base = () => admin
+      .from('formation_purchases')
+      .select('id, created_at, formation_id, user_id, amount_paid, formations(id, title, content_type, price), profiles!user_id(id, username, avatar_url)')
+      .in('formation_id', formationIds)
+      .order('created_at', { ascending: false })
+    const res = await base().is('refunded_at', null)
+    if (!res.error || !['42703', 'PGRST204'].includes(res.error.code ?? '') || !(res.error.message ?? '').includes('refunded_at')) return res
+    console.error('[coach/students] refunded_at absente (sql/purchase-refunds.sql à exécuter) : achats remboursés non exclus')
+    return base()
+  }
+
   // Purchases + bookings in parallel
   const [purchasesRes, bookingsRes] = await Promise.all([
-    formationIds.length
-      ? admin
-          .from('formation_purchases')
-          .select('id, created_at, formation_id, user_id, amount_paid, formations(id, title, content_type, price), profiles!user_id(id, username, avatar_url)')
-          .in('formation_id', formationIds)
-          .order('created_at', { ascending: false })
-      : { data: [], error: null },
+    formationIds.length ? readPurchases() : { data: [], error: null },
     admin
       .from('bookings')
       .select('id, created_at, scheduled_at, status, pack_index, student_id, formation_id, formations(id, title)')

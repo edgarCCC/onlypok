@@ -58,9 +58,18 @@ export default function ContentsClient({ initialStatus }: { initialStatus?: stri
 
   useEffect(() => {
     if (!user) return
+    /* Ventes remboursées non comptées. Avant sql/purchase-refunds.sql, repli sans refunded_at. */
+    const readFormations = async () => {
+      const base = () => supabase.from('formations').select('*, formation_purchases(count)').eq('coach_id', user.id).order('created_at', { ascending: false })
+      const res = await base().is('formation_purchases.refunded_at', null)
+      const e = res.error
+      if (!e || !(['42703', 'PGRST204'].includes(e.code ?? '') && (e.message ?? '').includes('refunded_at'))) return res
+      console.error('[coach contenus] refunded_at absente (sql/purchase-refunds.sql à exécuter) : remboursements comptés')
+      return base()
+    }
     const load = async () => {
       const [{ data, error }, purchasesRes] = await Promise.all([
-        supabase.from('formations').select('*, formation_purchases(count)').eq('coach_id', user.id).order('created_at', { ascending: false }),
+        readFormations(),
         fetch('/api/coach/purchases?limit=10000').catch(() => null),
       ])
       const body = purchasesRes?.ok ? await purchasesRes.json() : { purchases: [] }

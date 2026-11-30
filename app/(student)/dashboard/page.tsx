@@ -102,6 +102,23 @@ export default function StudentDashboard() {
       if (!user) { router.push('/login'); return }
       const uid = user.id
       try {
+        /* Achats non remboursés. Avant sql/purchase-refunds.sql : repli sans le filtre (comme hasActivePurchase). */
+        const ownedBase = () => supabase.from('formation_purchases')
+          .select(`id, formation_id,
+            formation:formations(
+              id, title, thumbnail_url, content_type,
+              chapters:formation_chapters(lessons:formation_lessons(id))
+            )`)
+          .eq('user_id', uid)
+          .order('created_at', { ascending: false })
+          .limit(12)
+        const readOwned = async () => {
+          const res = await ownedBase().is('refunded_at', null)
+          const e = res.error
+          if (!e || !(['42703', 'PGRST204'].includes(e.code ?? '') && (e.message ?? '').includes('refunded_at'))) return res
+          console.error('[dashboard] refunded_at absente (sql/purchase-refunds.sql à exécuter) : achats remboursés non exclus')
+          return ownedBase()
+        }
         const [
           { data: prof },
           { data: bRows },
@@ -117,15 +134,7 @@ export default function StudentDashboard() {
             .in('status', ['paid_pending_schedule', 'scheduled', 'completed'])
             .order('scheduled_at', { ascending: true })
             .limit(20),
-          supabase.from('formation_purchases')
-            .select(`id, formation_id,
-              formation:formations(
-                id, title, thumbnail_url, content_type,
-                chapters:formation_chapters(lessons:formation_lessons(id))
-              )`)
-            .eq('user_id', uid)
-            .order('created_at', { ascending: false })
-            .limit(12),
+          readOwned(),
           supabase.from('formation_progress')
             .select('formation_id, lesson_id')
             .eq('user_id', uid)

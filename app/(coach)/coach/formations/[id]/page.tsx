@@ -93,10 +93,9 @@ export default function EditFormationPage() {
   useEffect(() => {
     if (!id) return
     const load = async () => {
-      const { data: f } = await supabase
-        .from('formations')
-        .select('*, formation_purchases(count)')
-        .eq('id', id).single()
+      const q = () => supabase.from('formations').select('*, formation_purchases(count)').eq('id', id)
+      let { data: f, error: fErr } = await q().is('formation_purchases.refunded_at', null).single() // ventes remboursées exclues
+      if (fErr?.message?.includes('refunded_at')) ({ data: f, error: fErr } = await q().single()) // avant sql/purchase-refunds.sql
       /* Le lien d'une vidéo payante vit dans formation_videos (sql/video-url-hide.sql
          vide formations.video_url) : sans cette lecture, l'autosave effacerait le miroir. */
       let videoUrl = f?.video_url ?? null

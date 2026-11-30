@@ -97,6 +97,8 @@ const BOOKING_ACTIVITY: Record<string, string> = {
   scheduled: 'a une séance planifiée',
   paid_pending_schedule: 'a payé une séance',
   completed: 'a terminé une séance',
+  refunded: 'a une séance remboursée',
+  expired: 'a une séance expirée',
 }
 
 /** Ce qui s'est passé récemment : achats, réservations et avis, du plus récent au plus ancien. */

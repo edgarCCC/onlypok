@@ -150,10 +150,13 @@ export default function StudentMessagesPage() {
     if (!user) return
 
     // 1) Coaches dont l'élève a acheté au moins une formation/coaching
-    const { data: purchases } = await supabase
-      .from('formation_purchases')
-      .select('formations(coach_id)')
-      .eq('user_id', user.id)
+    // Achats non remboursés. Avant sql/purchase-refunds.sql, repli sans refunded_at.
+    const readPurchases = () => supabase.from('formation_purchases').select('formations(coach_id)').eq('user_id', user.id)
+    let { data: purchases, error: purchasesErr } = await readPurchases().is('refunded_at', null)
+    if (purchasesErr && ['42703', 'PGRST204'].includes(purchasesErr.code ?? '') && (purchasesErr.message ?? '').includes('refunded_at')) {
+      console.error('[messages] refunded_at absente (sql/purchase-refunds.sql à exécuter) : achats remboursés non exclus')
+      ;({ data: purchases, error: purchasesErr } = await readPurchases())
+    }
 
     const coachIds = [...new Set(
       (purchases ?? [])
