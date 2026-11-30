@@ -28,7 +28,7 @@ export default function TrainerHub({ base, links }: TrainerHubProps) {
           </div>
           <div className="hub-text">
             <h2 className="t-heading">Entraîneur de ranges</h2>
-            <p className="t-2">Drill et explorateur sur 70 ranges d’ouverture, de 10 à 100 bb. Peins aussi la tienne et partage-la.</p>
+            <p className="t-2">Drill et explorateur sur 70 ranges d’open, de 10 à 100 bb. Peins aussi la tienne et partage-la.</p>
           </div>
         </Link>
         <Link href={`${base}/equity`} className="hub-tile">

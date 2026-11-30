@@ -114,13 +114,13 @@ export function verdictLabel(verdict: Verdict, accepted: boolean): string {
 /** Une phrase construite à partir des données, jamais un conseil inventé. */
 export function explainVerdict(range: OpeningRange, hand: string, verdict: Verdict): string {
   const { at } = POSITION_COPY[range.position]
-  if (verdict === 'in') return `${hand} fait partie de la range d’ouverture ${at} à ${range.stack} bb.`
+  if (verdict === 'in') return `${hand} fait partie de la range d’open ${at} à ${range.stack} bb.`
   if (verdict === 'allin') return `${hand} se joue à tapis ${at} à ${range.stack} bb.`
   if (verdict === 'out') {
-    return `${hand} est hors range : ${at} à ${range.stack} bb, on ouvre environ ${range.pct} % des combinaisons, et celle-ci n’en fait pas partie.`
+    return `${hand} est hors range : ${at} à ${range.stack} bb, on open environ ${range.pct} % des combinaisons, et celle-ci n’en fait pas partie.`
   }
   const why = range.tight.includes(hand)
-    ? 'c’est l’une des mains les plus faibles qu’on ouvre encore'
+    ? 'c’est l’une des mains les plus faibles qu’on open encore'
     : 'on ne l’ajoute que si l’on élargit'
   return `${hand} est à la frontière de la range ${at} : ${why}. Les deux choix se défendent.`
 }

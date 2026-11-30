@@ -1,4 +1,5 @@
 import { cx } from '@/lib/cx'
+import type { PathStep, SeatBet, SeatView } from '@/lib/ranges/spots'
 import { SEATS, type Position } from './actions'
 
 const SUIT: Record<string, { symbol: string; name: string; red: boolean }> = {
@@ -26,9 +27,33 @@ function seatAction(seat: string, index: number, hero: number, stack: number) {
   return `${stack}`
 }
 
-/** Le déroulé du coup, comme dans un solveur : qui a parlé, à qui c'est le tour, qui attend. */
-export function ActionPath({ position, stack }: { position: Position; stack: number }) {
-  const hero = SEATS.indexOf(position)
+/** Les places d'une étape : une seule, ou une suite de places qui passent, écrite de la première à la dernière (« BTN–BB »). */
+function StepSeats({ seats }: { seats: string[] }) {
+  if (seats.length === 1) return <>{seats[0]}</>
+  return <><span aria-hidden="true">{seats[0]}–{seats[seats.length - 1]}</span><span className="sr">{seats.join(', ')}</span></>
+}
+
+/** Le texte d'une étape. L'unité se masque sur un petit écran, où la place manque : « Open 2,5 bb » devient « Open 2,5 ». */
+function StepText({ text }: { text: string }) {
+  if (!text.endsWith(' bb')) return <>{text}</>
+  return <>{text.slice(0, -3)}<span className="tr-unit"> bb</span></>
+}
+
+/** Le déroulé du coup, dans l'ordre où il s'est joué : qui a passé, qui a misé, ton open si tu as déjà parlé, puis « À toi ». */
+export function ActionPath({ position, stack, steps, label }: { position: string; stack: number; steps?: PathStep[]; label?: string }) {
+  const hero = SEATS.indexOf(position as Position)
+  if (steps) {
+    return (
+      <ol className="tr-path is-timeline" aria-label={label}>
+        {steps.map((step, index) => (
+          <li key={index} className={cx('tr-step', `is-${step.state}`)} aria-current={step.state === 'hero' ? 'step' : undefined}>
+            <span className="tr-step-name"><StepSeats seats={step.seats} /></span>
+            <span className="tr-step-act"><StepText text={step.text} /></span>
+          </li>
+        ))}
+      </ol>
+    )
+  }
   return (
     <ol className="tr-path" aria-label={`Déroulé du coup : tout le monde a passé jusqu'à ${position}`}>
       {SEATS.map((seat, index) => (
@@ -41,19 +66,35 @@ export function ActionPath({ position, stack }: { position: Position; stack: num
   )
 }
 
-export function Table({ position, stack, cards }: { position: Position; stack: number; cards: [string, string] }) {
-  const hero = SEATS.indexOf(position)
+/** Les jetons posés devant une place : un jeton à la couleur de l'action, l'action et le montant. Une blinde posée reste discrète. */
+function Bet({ bet, mine = false }: { bet: SeatBet; mine?: boolean }) {
+  return (
+    <span className={cx('tr-bet', !bet.family && 'is-blind', mine && 'is-mine')} data-fam={bet.family ?? undefined}>
+      <i className="tr-bet-dot" />
+      {bet.verb && <span className="tr-bet-verb">{bet.verb}</span>}
+      {bet.amount}
+    </span>
+  )
+}
+
+export function Table({ position, stack, cards, seats, pot = POT_BB }: { position: string; stack: number; cards: [string, string]; seats?: SeatView[]; pot?: string }) {
+  const hero = SEATS.indexOf(position as Position)
+  const mine = seats?.find((view) => view.state === 'hero')?.bet
   return (
     <div className="tr-table" aria-hidden="true">
       <div className="tr-felt on-forest">
-        <span className="tr-pot">Pot {POT_BB}</span>
+        <span className="tr-pot">Pot {pot}</span>
       </div>
       {SEATS.map((seat, index) => {
-        const [left, top] = SLOTS[(index - hero + SEATS.length) % SEATS.length]
+        const slot = (index - hero + SEATS.length) % SEATS.length
+        const [left, top] = SLOTS[slot]
+        const view = seats?.find((item) => item.seat === seat)
+        const out = view ? view.state === 'out' : index < hero
         return (
-          <div key={seat} className={cx('tr-seat', index === hero && 'is-hero', index < hero && 'is-out')} style={{ left: `${left}%`, top: `${top}%` }}>
+          <div key={seat} className={cx('tr-seat', index === hero && 'is-hero', out && 'is-out', view?.state === 'in' && 'is-in')} data-slot={slot} style={{ left: `${left}%`, top: `${top}%` }}>
             <span>{seat}</span>
             {seat === 'BTN' && <i className="tr-dealer">D</i>}
+            {view?.bet && index !== hero && <Bet bet={view.bet} />}
           </div>
         )
       })}
@@ -68,6 +109,8 @@ export function Table({ position, stack, cards }: { position: Position; stack: n
           )
         })}
       </div>
+      {/* Ta mise se pose devant tes cartes, comme à une vraie table : face à un 3-bet, ton open reste visible. */}
+      {mine && <Bet bet={mine} mine />}
       <span className="tr-stack">{stack} bb</span>
     </div>
   )

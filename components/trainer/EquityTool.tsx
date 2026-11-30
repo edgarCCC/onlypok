@@ -1,14 +1,17 @@
 'use client'
-// Équité : le calculateur et son quiz. Les mains et le board à gauche, le paquet à droite ; un emplacement actif reçoit la carte choisie,
-// puis l'emplacement suivant s'active tout seul.
+// Équité : le calculateur et son quiz. Les joueurs et le board à gauche, le paquet ou la grille à droite.
+// Chaque joueur est une main précise ou une range ; un emplacement actif reçoit la carte choisie, puis le suivant s'active tout seul.
 import { useCallback, useEffect, useState } from 'react'
 import { RotateCcw, Shuffle } from 'lucide-react'
 import { cx } from '@/lib/cx'
 import { EQUITY_GUESS_STEPS, RANK_CHARS, SUIT_SYMS, calcEquity, cardName, cid, gradeEquity, rc, shuffledDeck, type Card } from '@/lib/equity'
+import { calcRangeEquity, rangeCombos, rangePercent, type PlayerSpec } from '@/lib/equity-range'
+import EquityRangeEditor from './EquityRangeEditor'
 import ToolBar from './ToolBar'
 import './trainer.css'
 
-type SlotRef = { type: 'hand'; hi: number; ci: number } | { type: 'board'; bi: number }
+type SlotRef = { type: 'hand'; hi: number; ci: number } | { type: 'board'; bi: number } | { type: 'range'; hi: number }
+type PlayerKind = 'hand' | 'range'
 type QuizType = 'preflop' | 'flop' | 'turn' | 'river'
 
 const QUIZ_BOARD: Record<QuizType, number> = { preflop: 0, flop: 3, turn: 4, river: 5 }
@@ -22,6 +25,8 @@ const SCALE: { label: string; range: string; pts: number }[] = [
 ]
 const emptyHands = (): (Card | null)[][] => [[null, null], [null, null], [null, null]]
 const emptyBoard = (): (Card | null)[] => [null, null, null, null, null]
+const emptyRanges = (): Set<string>[] => [new Set(), new Set(), new Set()]
+const allHands = (): PlayerKind[] => ['hand', 'hand', 'hand']
 const initGuesses = (n: number) => (n === 3 ? [34, 33, 33] : [50, 50])
 const isRed = (suit: number) => suit === 1 || suit === 2
 const fmt = (value: number) => value.toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -43,7 +48,10 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
   const [hands, setHands] = useState(emptyHands)
   const [board, setBoard] = useState(emptyBoard)
   const [active, setActive] = useState<SlotRef | null>({ type: 'hand', hi: 0, ci: 0 })
+  const [kinds, setKinds] = useState<PlayerKind[]>(allHands)
+  const [ranges, setRanges] = useState<Set<string>[]>(emptyRanges)
   const [equities, setEquities] = useState<number[] | null>(null)
+  const [calcError, setCalcError] = useState('')
   const [running, setRunning] = useState(false)
   const [iters, setIters] = useState(25000)
 
@@ -57,20 +65,26 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
   const [score, setScore] = useState({ pts: 0, rounds: 0 })
   const [streak, setStreak] = useState(0)
 
-  const usedCards = new Set([...hands.flat(), ...board].filter((card): card is Card => !!card).map(cid))
-  const canCalculate = hands.slice(0, numHands).every((hand) => hand.every((card) => card !== null))
+  const players = Array.from({ length: numHands }, (_, hi) => hi)
+  const boardCards = board.filter((card): card is Card => !!card)
+  /* Cartes posées : le board et les mains précises. Les mains d'un joueur passé en range ne comptent plus. */
+  const usedCards = new Set([...players.flatMap((hi) => (kinds[hi] === 'hand' ? hands[hi] : [])), ...board].filter((card): card is Card => !!card).map(cid))
+  const liveCombos = players.map((hi) => (kinds[hi] === 'range' ? rangeCombos([...ranges[hi]], usedCards).length : 0))
+  const canCalculate = players.every((hi) => (kinds[hi] === 'hand' ? hands[hi].every((card) => card !== null) : liveCombos[hi] > 0))
   const isActive = (slot: SlotRef) => !!active && JSON.stringify(active) === JSON.stringify(slot)
 
+  /* Après une carte : l'autre carte de la main, puis la prochaine main précise, puis le board. Les ranges ne se remplissent pas carte à carte. */
   const nextSlot = (current: SlotRef, n: number): SlotRef | null => {
+    if (current.type === 'range') return current
     if (current.type === 'hand') {
       if (current.ci === 0) return { type: 'hand', hi: current.hi, ci: 1 }
-      if (current.hi + 1 < n) return { type: 'hand', hi: current.hi + 1, ci: 0 }
+      for (let hi = current.hi + 1; hi < n; hi++) if (kinds[hi] === 'hand') return { type: 'hand', hi, ci: 0 }
       return { type: 'board', bi: 0 }
     }
     return current.bi < 4 ? { type: 'board', bi: current.bi + 1 } : null
   }
   const pickCard = (card: Card) => {
-    if (!active || usedCards.has(cid(card))) return
+    if (!active || active.type === 'range' || usedCards.has(cid(card))) return
     if (active.type === 'hand') setHands((previous) => previous.map((hand, hi) => (hi === active.hi ? hand.map((c, ci) => (ci === active.ci ? card : c)) : hand)))
     else setBoard((previous) => previous.map((c, bi) => (bi === active.bi ? card : c)))
     setActive(nextSlot(active, numHands))
@@ -79,21 +93,38 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
   const onSlot = (slot: SlotRef, card: Card | null) => {
     if (card) {
       if (slot.type === 'hand') setHands((previous) => previous.map((hand, hi) => (hi === slot.hi ? hand.map((c, ci) => (ci === slot.ci ? null : c)) : hand)))
-      else setBoard((previous) => previous.map((c, bi) => (bi === slot.bi ? null : c)))
+      else if (slot.type === 'board') setBoard((previous) => previous.map((c, bi) => (bi === slot.bi ? null : c)))
       setEquities(null)
     }
     setActive(slot)
   }
+  const setKind = (hi: number, kind: PlayerKind) => {
+    setKinds((previous) => previous.map((value, index) => (index === hi ? kind : value)))
+    setActive(kind === 'range' ? { type: 'range', hi } : { type: 'hand', hi, ci: hands[hi][0] ? 1 : 0 })
+    setEquities(null); setCalcError('')
+  }
+  const setRange = (hi: number, next: Set<string>) => {
+    setRanges((previous) => previous.map((value, index) => (index === hi ? next : value)))
+    setEquities(null); setCalcError('')
+  }
   const randomize = () => {
     const deck = shuffledDeck()
     setHands(Array.from({ length: 3 }, (_, i) => [deck[i * 2], deck[i * 2 + 1]]))
-    setBoard(emptyBoard()); setEquities(null); setActive({ type: 'board', bi: 0 })
+    setKinds(allHands()); setBoard(emptyBoard()); setEquities(null); setCalcError(''); setActive({ type: 'board', bi: 0 })
   }
-  const reset = () => { setHands(emptyHands()); setBoard(emptyBoard()); setEquities(null); setActive({ type: 'hand', hi: 0, ci: 0 }) }
+  const reset = () => { setHands(emptyHands()); setKinds(allHands()); setRanges(emptyRanges()); setBoard(emptyBoard()); setEquities(null); setCalcError(''); setActive({ type: 'hand', hi: 0, ci: 0 }) }
   const calculate = () => {
     if (!canCalculate) return
-    setRunning(true); setEquities(null)
-    window.setTimeout(() => { setEquities(calcEquity(hands.slice(0, numHands), board, iters)); setRunning(false) }, 10)
+    setRunning(true); setEquities(null); setCalcError('')
+    const specs: PlayerSpec[] = players.map((hi) => (kinds[hi] === 'range'
+      ? { kind: 'range', hands: [...ranges[hi]] }
+      : { kind: 'hand', cards: [hands[hi][0] as Card, hands[hi][1] as Card] }))
+    window.setTimeout(() => {
+      const result = calcRangeEquity(specs, boardCards, iters)
+      if (result) setEquities(result.equities)
+      else setCalcError('Ces ranges ne peuvent pas être distribuées ensemble : elles utilisent les mêmes cartes.')
+      setRunning(false)
+    }, 10)
   }
 
   const dealQuiz = useCallback((type: QuizType, n: number) => {
@@ -129,7 +160,8 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
     }, 10)
   }
   const switchCount = (n: number) => {
-    setNumHands(n); setEquities(null)
+    setNumHands(n); setEquities(null); setCalcError('')
+    if (active && active.type !== 'board' && active.hi >= n) setActive({ type: 'board', bi: 0 })
     if (mode === 'quiz') dealQuiz(quizType, n)
   }
 
@@ -158,27 +190,47 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
           <button type="button" className="ui-seg-item" aria-pressed={mode === 'calc'} onClick={() => setMode('calc')}>Calculateur</button>
           <button type="button" className="ui-seg-item" aria-pressed={mode === 'quiz'} onClick={() => setMode('quiz')}>Quiz</button>
         </div>
-        <div className="ui-seg" role="group" aria-label="Nombre de mains">
-          {[2, 3].map((n) => <button key={n} type="button" className="ui-seg-item" aria-pressed={numHands === n} onClick={() => switchCount(n)}>{n} mains</button>)}
+        <div className="ui-seg" role="group" aria-label="Nombre de joueurs">
+          {[2, 3].map((n) => <button key={n} type="button" className="ui-seg-item" aria-pressed={numHands === n} onClick={() => switchCount(n)}>{n} joueurs</button>)}
         </div>
       </ToolBar>
 
       {mode === 'calc' ? (
         <div className="eq-main">
-          <section className="eq-table" aria-label="Mains et board">
+          <section className="eq-table" aria-label="Joueurs et board">
             <div className="eq-hands">
-              {Array.from({ length: numHands }, (_, hi) => (
-                <div key={hi} className="eq-hand" data-hand={hi}>
-                  <p className="t-caps"><i aria-hidden="true" />Main {hi + 1}</p>
-                  <div className="eq-cards">
-                    {[0, 1].map((ci) => {
-                      const slot: SlotRef = { type: 'hand', hi, ci }
-                      return <CardSlot key={ci} card={hands[hi][ci]} active={isActive(slot)} label={`Main ${hi + 1}, carte ${ci + 1}`} onClick={() => onSlot(slot, hands[hi][ci])} />
-                    })}
+              {players.map((hi) => {
+                const rangeSlot: SlotRef = { type: 'range', hi }
+                return (
+                  <div key={hi} className="eq-hand" data-hand={hi}>
+                    <p className="t-caps"><i aria-hidden="true" />Joueur {hi + 1}</p>
+                    <div className="ui-seg eq-kind" role="group" aria-label={`Joueur ${hi + 1} : une main ou une range`}>
+                      <button type="button" className="ui-seg-item" aria-pressed={kinds[hi] === 'hand'} onClick={() => setKind(hi, 'hand')}>Main</button>
+                      <button type="button" className="ui-seg-item" aria-pressed={kinds[hi] === 'range'} onClick={() => setKind(hi, 'range')}>Range</button>
+                    </div>
+                    {kinds[hi] === 'hand' ? (
+                      <div className="eq-cards">
+                        {[0, 1].map((ci) => {
+                          const slot: SlotRef = { type: 'hand', hi, ci }
+                          return <CardSlot key={ci} card={hands[hi][ci]} active={isActive(slot)} label={`Joueur ${hi + 1}, carte ${ci + 1}`} onClick={() => onSlot(slot, hands[hi][ci])} />
+                        })}
+                      </div>
+                    ) : (
+                      <button type="button" className={cx('eq-range-card', isActive(rangeSlot) && 'is-active')} aria-pressed={isActive(rangeSlot)} onClick={() => setActive(rangeSlot)}>
+                        {ranges[hi].size === 0 ? (
+                          <span className="eq-range-empty">Choisir les mains</span>
+                        ) : (
+                          <>
+                            <b className="num">{fmt(rangePercent([...ranges[hi]]))} %</b>
+                            <span className="num">{ranges[hi].size} {ranges[hi].size > 1 ? 'mains' : 'main'} · {liveCombos[hi]} {liveCombos[hi] > 1 ? 'combinaisons' : 'combinaison'}</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    <p className={cx('eq-pct', equities && 'is-on')}>{equities ? `${fmt(equities[hi])} %` : '—'}</p>
                   </div>
-                  <p className={cx('eq-pct', equities && 'is-on')}>{equities ? `${fmt(equities[hi])} %` : '—'}</p>
-                </div>
-              ))}
+                )
+              })}
             </div>
             <div className={cx('eq-bar', equities && 'is-on')} aria-hidden="true">
               {Array.from({ length: numHands }, (_, hi) => <i key={hi} data-hand={hi} style={{ flexGrow: equities ? equities[hi] : 1 }} />)}
@@ -200,11 +252,17 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
                 {running && <span className="ui-spinner" aria-hidden="true" />}
                 {running ? 'Calcul…' : 'Calculer l’équité'}
               </button>
-              <p className="eq-hint" aria-live="polite">{canCalculate ? `${iters.toLocaleString('fr-FR')} tirages Monte Carlo` : `Remplis les ${numHands} mains pour calculer.`}</p>
+              <p className="eq-hint" aria-live="polite">{canCalculate ? `${iters.toLocaleString('fr-FR')} tirages Monte Carlo` : `Donne une main ou une range aux ${numHands} joueurs pour calculer.`}</p>
             </div>
+            {calcError && <p className="ui-field-error" role="alert">{calcError}</p>}
           </section>
+          {active?.type === 'range' ? (
+          <section className="eq-deck tr-panel" aria-label={`Range du joueur ${active.hi + 1}`}>
+            <EquityRangeEditor player={active.hi + 1} hands={ranges[active.hi]} onChange={(next) => setRange(active.hi, next)} />
+          </section>
+          ) : (
           <section className="eq-deck tr-panel" aria-label="Paquet de cartes">
-            <p className="t-caps">{active ? (active.type === 'hand' ? `Carte ${active.ci + 1} de la main ${active.hi + 1}` : `${BOARD_LABELS[active.bi]}, carte ${active.bi + 1}`) : 'Choisis un emplacement'}</p>
+            <p className="t-caps">{active ? (active.type === 'hand' ? `Carte ${active.ci + 1} du joueur ${active.hi + 1}` : `${BOARD_LABELS[active.bi]}, carte ${active.bi + 1}`) : 'Choisis un emplacement'}</p>
             <div className="eq-picker">
               {[3, 1, 2, 0].map((suit) => (
                 <div key={suit} className={cx('eq-suit', isRed(suit) && 'is-red')}>
@@ -222,6 +280,7 @@ export default function EquityTool({ backHref = '/trainer' }: { backHref?: strin
               ))}
             </div>
           </section>
+          )}
         </div>
       ) : (
         <div className="eq-main eq-main-quiz">

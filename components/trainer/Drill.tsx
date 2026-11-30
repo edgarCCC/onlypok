@@ -3,7 +3,6 @@
 // Aucune attente sur le chemin de l'entrée (apple-design §1 et §3) : une bonne réponse enchaîne seule, « Main suivante » coupe l'attente,
 // une erreur reste affichée tant que tu n'as pas lu la grille.
 // Le même composant sert de module au hero de la landing : premier spot tiré par le serveur, clavier limité à l'outil, lien vers la suite en fin de série.
-import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GTO, countCombos } from '@/lib/ranges/gto'
 import { cx } from '@/lib/cx'
@@ -11,10 +10,11 @@ import { ACTION_KEY, TOTAL_COMBOS, familyOf, formatPct, type Position } from './
 import Matrix from './Matrix'
 import { drawScenario, type Scenario } from './scenario'
 import { ActionPath, Table, cardsSentence } from './Spot'
+import Summary, { type SummaryRow } from './Summary'
 
 const ADVANCE_MS = 1400
 
-interface Result { hand: string; position: Position; stack: number; userAction: string; correctAction: string; pts: number; label: string }
+interface Result extends SummaryRow { position: Position; stack: number; label: string }
 
 export interface DrillProps {
   positions: Position[]
@@ -101,7 +101,7 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
     if (!scenario || answered) return
     const correctAction = correctActionOf(rangeKey, scenario.hand)
     const { label, pts } = grade(action, correctAction)
-    const result: Result = { hand: scenario.hand, position: scenario.position, stack: scenario.stack, userAction: action, correctAction, pts, label }
+    const result: Result = { hand: scenario.hand, position: scenario.position, stack: scenario.stack, where: `${scenario.position} · ${scenario.stack} bb`, userAction: action, correctAction, pts, label }
     setAnswered(result)
     setResults((previous) => [...previous, result])
     if (pts > 0 && action === correctAction) timer.current = window.setTimeout(goNext, ADVANCE_MS)
@@ -191,7 +191,7 @@ export default function Drill({ positions, stacks, count, onOpenSettings, onErro
         <section className="tr-panel" aria-label="La range de ce spot">
           <header className="tr-panel-head">
             <div>
-              <p className="t-caps">Range d’ouverture</p>
+              <p className="t-caps">Range d’open</p>
               <p className="tr-panel-title">{name} · {scenario.stack} bb</p>
             </div>
             {!answered && (
@@ -229,54 +229,6 @@ function Split({ split, visible }: { split: { action: string; combos: number }[]
           <dd>{formatPct(Math.round((fold / TOTAL_COMBOS) * 1000) / 10)}</dd>
         </div>
       </dl>
-    </div>
-  )
-}
-
-interface SummaryProps { results: Result[]; count: number; onReplay: () => void; onOpenSettings?: () => void; cta?: { href: string; label: string } }
-
-function Summary({ results, count, onReplay, onOpenSettings, cta }: SummaryProps) {
-  const good = results.filter((result) => result.pts > 0).length
-  const errors = results.filter((result) => result.userAction !== result.correctAction && result.pts < 1)
-  const headline = `${Math.round((good / Math.max(1, results.length)) * 100)} %`
-  return (
-    <div className="tr-summary">
-      <header>
-        <p className="t-caps">Série terminée</p>
-        <p className="tr-summary-num">{headline}</p>
-        <p className="t-2">{good} justes sur {count} mains</p>
-      </header>
-      {errors.length > 0 ? (
-        <table className="tr-table-data">
-          <caption className="t-caps">À revoir</caption>
-          <thead><tr><th scope="col">Main</th><th scope="col">Spot</th><th scope="col">Ta réponse</th><th scope="col">La range</th></tr></thead>
-          <tbody>
-            {errors.map((row, i) => (
-              <tr key={i}>
-                <th scope="row">{row.hand}</th>
-                <td>{row.position} · {row.stack} bb</td>
-                <td className="ui-loss">{row.userAction}</td>
-                <td>{row.correctAction}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p className="t-2">Aucune erreur sur cette série.</p>
-      )}
-      <div className="tr-summary-actions">
-        {cta ? (
-          <>
-            <Link href={cta.href} className="ui-btn ui-btn-primary">{cta.label}<span aria-hidden="true"> →</span></Link>
-            <button type="button" className="ui-btn ui-btn-secondary" onClick={onReplay}>Rejouer</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="ui-btn ui-btn-primary" onClick={onReplay}>Rejouer</button>
-            {onOpenSettings && <button type="button" className="ui-btn ui-btn-secondary" onClick={onOpenSettings}>Réglages</button>}
-          </>
-        )}
-      </div>
     </div>
   )
 }

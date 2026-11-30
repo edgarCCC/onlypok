@@ -1,11 +1,12 @@
 'use client'
 // Entraîneur de ranges : trois modes dans une seule barre. L'état de la range peinte vit ici pour survivre à un changement de mode.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
-import { POSITIONS, STACKS, type Position } from './actions'
+import { DEPTHS, SEATS, SPOT_KINDS, loadSpots, type Seat, type Spot, type SpotKind } from '@/lib/ranges/spots'
 import CustomRange, { decodeShare, sanitizeRange, type RangeMap } from './CustomRange'
-import Drill from './Drill'
 import Explorer from './Explorer'
+import SpotDrill from './SpotDrill'
+import { matchingSpots } from './spot-drill'
 import ToolBar from './ToolBar'
 import './trainer.css'
 
@@ -17,24 +18,35 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 const COUNTS = [10, 20, 50, 100]
 
-interface SettingsValue { positions: Position[]; stacks: number[]; count: number }
+interface SettingsValue { kinds: SpotKind[]; positions: Seat[]; stacks: number[]; count: number }
+const toggleIn = <T,>(list: T[], item: T): T[] => (list.includes(item) ? list.filter((value) => value !== item) : [...list, item])
 
-function Settings({ value, onApply, onClose }: { value: SettingsValue; onApply: (next: SettingsValue) => void; onClose: () => void }) {
+function Settings({ value, spots, onApply, onClose }: { value: SettingsValue; spots: Spot[]; onApply: (next: SettingsValue) => void; onClose: () => void }) {
   const [draft, setDraft] = useState(value)
-  const togglePosition = (position: Position) => setDraft((d) => ({ ...d, positions: d.positions.includes(position) ? d.positions.filter((p) => p !== position) : [...d.positions, position] }))
-  const toggleStack = (stack: number) => setDraft((d) => ({ ...d, stacks: d.stacks.includes(stack) ? d.stacks.filter((s) => s !== stack) : [...d.stacks, stack] }))
-  const empty = !draft.positions.length || !draft.stacks.length
+  const matching = matchingSpots(spots, { kinds: draft.kinds, heroes: draft.positions, depths: draft.stacks }).length
+  // Une place qui n'a aucun spot dans les situations choisies est signalée : la big blind n'ouvre jamais, le lojack ne fait jamais face à une ouverture.
+  const playable = new Set(spots.filter((spot) => draft.kinds.includes(spot.kind)).map((spot) => spot.hero))
   return (
     <section className="tr-settings" aria-label="Réglages de la série">
       <div className="tr-settings-row">
-        <p className="t-caps">Positions</p>
-        <div className="tr-chips">{POSITIONS.map((p) => <button key={p} type="button" className="tr-chip" aria-pressed={draft.positions.includes(p)} onClick={() => togglePosition(p)}>{p}</button>)}</div>
+        <p className="t-caps">Situations</p>
+        <div className="tr-chips">
+          {SPOT_KINDS.map((kind) => <button key={kind.id} type="button" className="tr-chip" aria-pressed={draft.kinds.includes(kind.id)} onClick={() => setDraft((d) => ({ ...d, kinds: toggleIn(d.kinds, kind.id) }))}>{kind.label}</button>)}
+          <button type="button" className="tr-chip tr-chip-all" onClick={() => setDraft((d) => ({ ...d, kinds: SPOT_KINDS.map((kind) => kind.id) }))}>Toutes</button>
+        </div>
+      </div>
+      <div className="tr-settings-row">
+        <p className="t-caps">Ta position</p>
+        <div className="tr-chips">
+          {SEATS.map((seat) => <button key={seat} type="button" className="tr-chip" aria-pressed={draft.positions.includes(seat)} disabled={!playable.has(seat)} onClick={() => setDraft((d) => ({ ...d, positions: toggleIn(d.positions, seat) }))}>{seat}</button>)}
+          <button type="button" className="tr-chip tr-chip-all" onClick={() => setDraft((d) => ({ ...d, positions: [...SEATS] }))}>Toutes</button>
+        </div>
       </div>
       <div className="tr-settings-row">
         <p className="t-caps">Profondeurs</p>
         <div className="tr-chips">
-          {STACKS.map((s) => <button key={s} type="button" className="tr-chip" aria-pressed={draft.stacks.includes(s)} onClick={() => toggleStack(s)}>{s}</button>)}
-          <button type="button" className="tr-chip tr-chip-all" onClick={() => setDraft((d) => ({ ...d, stacks: [...STACKS] }))}>Toutes</button>
+          {DEPTHS.map((depth) => <button key={depth} type="button" className="tr-chip" aria-pressed={draft.stacks.includes(depth)} onClick={() => setDraft((d) => ({ ...d, stacks: toggleIn(d.stacks, depth) }))}>{depth}</button>)}
+          <button type="button" className="tr-chip tr-chip-all" onClick={() => setDraft((d) => ({ ...d, stacks: [...DEPTHS] }))}>Toutes</button>
         </div>
       </div>
       <div className="tr-settings-row">
@@ -42,9 +54,11 @@ function Settings({ value, onApply, onClose }: { value: SettingsValue; onApply: 
         <div className="tr-chips">{COUNTS.map((n) => <button key={n} type="button" className="tr-chip" aria-pressed={draft.count === n} onClick={() => setDraft((d) => ({ ...d, count: n }))}>{n}</button>)}</div>
       </div>
       <div className="tr-settings-foot">
-        {empty && <p className="ui-field-error" role="alert">Choisis au moins une position et une profondeur.</p>}
+        {matching === 0
+          ? <p className="ui-field-error" role="alert">Aucun spot pour ce choix : il faut au moins une situation, une position qui la joue et une profondeur.</p>
+          : <p className="t-3" style={{ marginRight: 'auto' }}>{matching} spot{matching > 1 ? 's' : ''} dans la série</p>}
         <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={onClose}>Annuler</button>
-        <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" disabled={empty} onClick={() => onApply(draft)}>Lancer la série</button>
+        <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" disabled={matching === 0} onClick={() => onApply(draft)}>Lancer la série</button>
       </div>
     </section>
   )
@@ -52,7 +66,9 @@ function Settings({ value, onApply, onClose }: { value: SettingsValue; onApply: 
 
 export default function RangesTool({ backHref = '/trainer' }: { backHref?: string }) {
   const [tab, setTab] = useState<Tab>('drill')
-  const [settings, setSettings] = useState<SettingsValue>({ positions: [...POSITIONS], stacks: [...STACKS], count: 20 })
+  const [settings, setSettings] = useState<SettingsValue>({ kinds: ['open'], positions: [...SEATS], stacks: [...DEPTHS], count: 20 })
+  const [spots, setSpots] = useState<Spot[] | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [series, setSeries] = useState(0)
   const [customMap, setCustomMap] = useState<RangeMap>({})
@@ -67,6 +83,14 @@ export default function RangesTool({ backHref = '/trainer' }: { backHref?: strin
   }, [])
   const onOpenSettings = useCallback(() => setShowSettings(true), [])
   const updateMap = useCallback((update: (previous: RangeMap) => RangeMap) => setCustomMap(update), [])
+  const filter = useMemo(() => ({ kinds: settings.kinds, heroes: settings.positions, depths: settings.stacks }), [settings])
+
+  // Les spots arrivent dans un fichier à part, chargé une fois : le drill et l'explorateur le partagent.
+  useEffect(() => {
+    let alive = true
+    loadSpots().then((list) => { if (alive) setSpots(list) }).catch(() => { if (alive) setLoadFailed(true) })
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     const encoded = new URLSearchParams(window.location.search).get('share')
@@ -107,12 +131,19 @@ export default function RangesTool({ backHref = '/trainer' }: { backHref?: strin
         </div>
       )}
 
-      {showSettings && playing && (
-        <Settings value={settings} onClose={() => setShowSettings(false)} onApply={(next) => { setSettings(next); setSeries((value) => value + 1); setShowSettings(false) }} />
+      {showSettings && playing && spots && (
+        <Settings value={settings} spots={spots} onClose={() => setShowSettings(false)} onApply={(next) => { setSettings(next); setSeries((value) => value + 1); setShowSettings(false) }} />
       )}
 
-      {playing && <Drill key={`${tab}-${series}`} positions={settings.positions} stacks={settings.stacks} count={settings.count} onOpenSettings={onOpenSettings} onError={onError} />}
-      {tab === 'explore' && <Explorer />}
+      {tab !== 'custom' && !spots && (
+        <div className="tr-main">
+          {loadFailed
+            ? <p className="ui-field-error" role="alert">Les ranges n’ont pas pu être chargées. Recharge la page.</p>
+            : <p className="t-2" aria-live="polite">Chargement des ranges…</p>}
+        </div>
+      )}
+      {playing && spots && <SpotDrill key={`${tab}-${series}`} spots={spots} filter={filter} count={settings.count} onOpenSettings={onOpenSettings} onError={onError} />}
+      {tab === 'explore' && spots && <Explorer spots={spots} />}
       {tab === 'custom' && <CustomRange map={customMap} setMap={updateMap} onError={onError} />}
 
       {error && <div className="tr-toast" role="alert">{error}</div>}
