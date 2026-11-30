@@ -8,3 +8,6 @@ export const NOTE_MAX_LENGTH = 100_000
 
 /* Réponse du coach à un avis : même plafond que la contrainte SQL (sql/review-replies.sql). */
 export const REVIEW_REPLY_MAX_LENGTH = 1000
+
+/* Contact légal : à remplacer par l'adresse réelle une fois le domaine acheté (mentions légales). */
+export const CONTACT_EMAIL = '[À COMPLÉTER]'
