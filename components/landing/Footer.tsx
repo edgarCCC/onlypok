@@ -13,7 +13,7 @@ const COLS = [
   },
   {
     title: 'Légal',
-    links: [{ label: 'Mentions légales', href: '/legal/mentions-legales' }, { label: 'CGU', href: '/legal/cgu' }, { label: 'Confidentialité', href: '/legal/confidentialite' }, { label: 'Cookies', href: '/legal/cookies' }],
+    links: [{ label: 'Mentions légales', href: '/legal/mentions-legales' }, { label: 'CGU', href: '/legal/cgu' }, { label: 'Confidentialité', href: '/legal/confidentialite' }, { label: 'Cookies', href: '/legal/cookies' }, { label: 'Conditions coach', href: '/legal/conditions-coach' }],
   },
 ]
 

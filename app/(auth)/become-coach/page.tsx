@@ -19,10 +19,8 @@ const CALLING_CODES = [
   { code: '+39',  label: 'Italie' },
 ]
 
-/* Conditions coach : le texte dédié n'existe pas encore (tâche L5, relecture
-   juridique prévue). En attendant, on pointe vers la page légale la plus
-   proche : CGU, section 4 « Conditions applicables aux Coachs ». */
-const COACH_TERMS_HREF = '/legal/cgu'
+/* Conditions coach : page dédiée, en brouillon jusqu'à relecture juridique. */
+const COACH_TERMS_HREF = '/legal/conditions-coach'
 
 /* Ce qui attend l'élève après la validation (l'annuaire ne montre que les
    coachs dont l'onboarding est terminé). */

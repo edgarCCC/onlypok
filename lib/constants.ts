@@ -16,3 +16,6 @@ export const CONTACT_EMAIL = '[À COMPLÉTER]'
    Coaching : une séance jouée devient due 48 h après son heure. Formation ou vidéo : 14 jours après l'achat. */
 export const PAYOUT_COACHING_HOLD_HOURS = 48
 export const PAYOUT_CONTENT_HOLD_DAYS = 14
+
+/* Version des conditions coach (/legal/conditions-coach). À incrémenter à chaque modification du texte. */
+export const COACH_TERMS_VERSION = '0.1-brouillon'

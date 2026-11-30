@@ -7,6 +7,7 @@ const LINKS = [
   { label: 'CGU', href: '/legal/cgu' },
   { label: 'Confidentialité', href: '/legal/confidentialite' },
   { label: 'Cookies', href: '/legal/cookies' },
+  { label: 'Conditions coach', href: '/legal/conditions-coach' },
 ]
 
 /** Mini-footer légal pour l'app authentifiée (RGPD/LCEN). */
