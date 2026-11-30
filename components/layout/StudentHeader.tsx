@@ -96,6 +96,9 @@ export default function StudentHeader() {
           ))}
         </nav>
         <div className="ui-nav-right">
+          {(profile?.role === 'coach' || profile?.role === 'admin') && (
+            <Link href="/coach/dashboard" className="ui-nav-login">Espace coach</Link>
+          )}
           <div ref={accountRef} className="ui-nav-account">
             <button ref={triggerRef} type="button" className="ui-nav-me" aria-label="Menu du compte" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((value) => !value)}>
               {avatar(28)}

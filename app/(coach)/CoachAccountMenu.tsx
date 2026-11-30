@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import {
-  UserRound, ExternalLink, Star, Settings, LogOut, ChevronDown, Store,
+  UserRound, ExternalLink, Star, Settings, LogOut, ChevronDown, Store, ShoppingBag,
   type LucideIcon,
 } from 'lucide-react'
 import { COACH_TOOLS, MARKETPLACE_HREF, NAV } from './coach-nav'
@@ -27,7 +27,11 @@ export function accountLinks(coachId: string | undefined): { title: string; link
     },
     {
       title: 'OnlyPok',
-      links: [{ href: MARKETPLACE_HREF, label: 'Marketplace', icon: Store }],
+      links: [
+        { href: MARKETPLACE_HREF, label: 'Marketplace', icon: Store },
+        // Côté élève : le tableau de bord réunit formations achetées et prochaines séances
+        { href: '/dashboard', label: 'Mes achats et séances', icon: ShoppingBag },
+      ],
     },
     {
       title: '',
