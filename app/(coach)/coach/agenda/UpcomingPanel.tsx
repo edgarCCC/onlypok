@@ -3,9 +3,8 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { CalendarCheck, MessageSquare, Video, Hourglass, X } from 'lucide-react'
-import { CREAM, SILVER, VIOLET, CYAN, AMBER, GREEN, EmptyState, type Booking, type StudentLite } from './request-ui'
+import { CREAM, SILVER, VIOLET, AMBER, GREEN, EmptyState, type Booking, type StudentLite } from './request-ui'
 
-const DIM = 'color-mix(in srgb, var(--brand) 22%, transparent)'
 
 function dayLabel(iso: string): string {
   const d = new Date(iso)

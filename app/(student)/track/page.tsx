@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import {
-  Upload, Trash2, TrendingUp, TrendingDown, BarChart2,
+  Upload, Trash2, TrendingUp, BarChart2,
   Target, Users, Zap, RefreshCw, FileText, ChevronLeft,
   ChevronRight, Download, AlertCircle, Layers,
 } from 'lucide-react'
@@ -250,7 +250,7 @@ function cumulativeEuro(hands: ParsedHand[]): number[] {
 
 // ─── SVG Line Chart ──────────────────────────────────────────────────────────
 function LineChart({
-  data, color, fillPositive, fillNegative, label, unit = '',
+  data, color, fillPositive, fillNegative, unit = '',
   height = 160,
 }: {
   data: number[]; color: string; fillPositive?: string; fillNegative?: string
@@ -412,14 +412,12 @@ export default function TrackPage() {
   const processFiles = useCallback(async (files: FileList | File[]) => {
     setImporting(true)
     setParseError('')
-    let totalHands = 0
     let totalErrors = 0
     const newHands: ParsedHand[] = []
 
     for (const file of Array.from(files)) {
       const text = await file.text()
       const { hands: parsed, errors } = parseWinamaxFile(text)
-      totalHands += parsed.length
       totalErrors += errors
       newHands.push(...parsed)
     }
@@ -775,7 +773,7 @@ export default function TrackPage() {
 }
 
 // ─── Story Tab ───────────────────────────────────────────────────────────────
-function StoryTab({ stats, hands, bbSeries }: { stats: Stats; hands: ParsedHand[]; bbSeries: number[] }) {
+function StoryTab({ stats, bbSeries }: { stats: Stats; hands: ParsedHand[]; bbSeries: number[] }) {
   const storyRef = useRef<HTMLDivElement>(null)
 
   const downloadStory = () => {

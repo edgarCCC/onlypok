@@ -2,7 +2,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
-import { Check, X, Clock, ChevronDown, ChevronUp, ExternalLink, ShieldCheck, AlertCircle } from 'lucide-react'
+import { Check, X, ChevronDown, ChevronUp, ExternalLink, ShieldCheck, AlertCircle } from 'lucide-react'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'

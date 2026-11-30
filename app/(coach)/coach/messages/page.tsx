@@ -16,7 +16,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
 import { NOTE_MAX_LENGTH } from '@/lib/constants'
-import { ArrowLeft, Send, Search, MessageSquare, Inbox, Check, CheckCheck, NotebookPen, ChevronDown, ChevronUp, Paperclip, FileText } from 'lucide-react'
+import { ArrowLeft, Send, Search, Inbox, Check, CheckCheck, NotebookPen, ChevronDown, ChevronUp, Paperclip, FileText } from 'lucide-react'
 
 /* ── Theme tokens ───────────────────────────────────────── */
 const BG       = 'var(--bg)'
@@ -202,7 +202,7 @@ function BubbleSkeleton({ side }: { side: 'l' | 'r' }) {
 function CoachMessagesInner() {
   const supabase    = useMemo(() => createClient(), [])
   const searchParams = useSearchParams()
-  const { user, profile, loading: userLoading } = useUser()
+  const { user, loading: userLoading } = useUser()
 
   const [convLoading, setConvLoading]       = useState(true)
   const [conversations, setConversations]   = useState<Conversation[]>([])

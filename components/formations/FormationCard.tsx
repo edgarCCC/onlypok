@@ -64,7 +64,7 @@ function CardCta({ label, hovered }: { label: string; hovered: boolean }) {
 }
 
 export default function FormationCard({
-  f, accentColor, onPlay, unverified = false,
+  f, onPlay, unverified = false,
 }: {
   f: Formation
   accentColor?: string

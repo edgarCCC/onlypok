@@ -20,7 +20,7 @@ export default function NotFound() {
         Cette page a foldé
       </h1>
       <p style={{ fontSize: 15, color: 'var(--text-2)', margin: '0 0 36px', lineHeight: 1.7, maxWidth: 420 }}>
-        La page que tu cherches n'existe pas ou a été déplacée. Retourne à la table.
+        La page que tu cherches n&apos;existe pas ou a été déplacée. Retourne à la table.
       </p>
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
         <Link href="/" style={{
@@ -30,7 +30,7 @@ export default function NotFound() {
           color: 'var(--on-brand)', fontSize: 14, fontWeight: 700,
           boxShadow: '0 0 28px color-mix(in srgb, var(--brand) 33%, transparent), 0 4px 12px rgba(0,0,0,0.4)',
         }}>
-          Retour à l'accueil
+          Retour à l&apos;accueil
         </Link>
         <Link href="/formations" style={{
           display: 'inline-flex', alignItems: 'center', gap: 8,

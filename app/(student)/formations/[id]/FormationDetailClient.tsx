@@ -70,11 +70,11 @@ export default function FormationDetailClient({
   const paymentJustCompleted = searchParams.get('payment') === 'success'
 
   /* state — initialized from server-fetched data */
-  const [formation, setFormation]       = useState<any>(initialFormation)
-  const [chapters,  setChapters]        = useState<any[]>(initialChapters)
-  const [hasPurchased, setHasPurchased] = useState(initialHasPurchased || paymentJustCompleted)
+  const [formation]                   = useState<any>(initialFormation)
+  const [chapters]                    = useState<any[]>(initialChapters)
+  const [hasPurchased]                = useState(initialHasPurchased || paymentJustCompleted)
   const [reviews, setReviews]           = useState<any[]>(initialReviews)
-  const [loading, setLoading]           = useState(false)
+  const [loading]                     = useState(false)
   const [selectedPack, setSelectedPack] = useState(() => {
     const p = parseInt(searchParams.get('pack') ?? '0', 10)
     return isNaN(p) ? 0 : p
@@ -110,12 +110,12 @@ export default function FormationDetailClient({
   /* header */
   const [isScrolled, setIsScrolled]             = useState(false)
   const [isSearchOverlayOpen, setIsSearchOverlayOpen] = useState(false)
-  const [slotPast, setSlotPast] = useState(false)
+  const [, setSlotPast] = useState(false)
 
   /* video preview */
   const [showDescModal,  setShowDescModal]  = useState(false)
-  const [proofs,         setProofs]         = useState<Proof[]>(initialProofs)
-  const [coCoaches,      setCoCoaches]      = useState<any[]>(initialCoCoaches)
+  const [proofs]                      = useState<Proof[]>(initialProofs)
+  const [coCoaches]                   = useState<any[]>(initialCoCoaches)
   const [showProofModal, setShowProofModal] = useState(false)
 
   /* lesson player */

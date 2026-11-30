@@ -10,7 +10,7 @@ import { MIN_LEAD_MINUTES } from '@/lib/slots'
 import { CANCEL_FREE_HOURS, cancellationOutcome, type CancellationOutcome, type ConfirmableOutcome } from '@/lib/requests/cancel'
 import {
   Calendar, Clock, CheckCircle, AlertCircle, ChevronLeft, ChevronRight,
-  Loader2, BookOpen, Video, Zap, ArrowRight, CalendarDays, ChevronDown, Link2, User, FileText,
+  Loader2, BookOpen, Video, ArrowRight, CalendarDays, ChevronDown, Link2, FileText,
 } from 'lucide-react'
 
 const CREAM  = 'var(--text)'
@@ -691,7 +691,7 @@ function Dashboard() {
         {bookings.length === 0 && purchases.length === 0 && (
           <div style={{ textAlign: 'center', padding: '80px 0' }}>
             <Calendar size={40} color={SILVER} style={{ opacity: 0.2, marginBottom: 16 }} />
-            <p style={{ color: SILVER, fontSize: 14, marginBottom: 6 }}>Aucun achat pour l'instant</p>
+            <p style={{ color: SILVER, fontSize: 14, marginBottom: 6 }}>Aucun achat pour l&apos;instant</p>
             <button onClick={() => router.push('/formations')} style={{ marginTop: 16, padding: '10px 24px', background: `${PURPLE}`, border: 'none', borderRadius: 10, color: 'var(--on-brand)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
               Explorer la marketplace
             </button>

@@ -9,7 +9,6 @@ import './reviews.css'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-3)'
-const DIM    = 'color-mix(in srgb, var(--brand) 22%, transparent)'
 const VIOLET = 'var(--brand)'
 const GOLD   = 'var(--brand)'
 

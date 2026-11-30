@@ -6,7 +6,7 @@ import type { Proof } from '@/components/ProofGalleryModal'
 import { CREAM, SILVER, TYPE_LABELS } from './shared'
 
 /* ─── Hero : badges + image grid Airbnb + titre + meta + snippet d'avis ─────── */
-export default function FormationHero({ formation, contentType, typeColor, variantColor, coach, proofs, reviews, avgRating, allLessonsCount, chaptersCount, onOpenProofModal }: {
+export default function FormationHero({ formation, contentType, typeColor, coach, proofs, reviews, avgRating, allLessonsCount, chaptersCount, onOpenProofModal }: {
   formation: any
   contentType: string
   typeColor: string

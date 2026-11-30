@@ -46,7 +46,7 @@ export function StarPicker({ value, onChange }: { value: number, onChange: (v: n
 }
 
 /* ─── Review Card style Airbnb ──────────────────────────────────────────────── */
-export function ReviewCard({ r, typeColor }: { r: any; typeColor: string }) {
+export function ReviewCard({ r }: { r: any; typeColor: string }) {
   const [expanded, setExpanded] = useState(false)
   const username  = r.student?.username ?? 'Élève'
   const initial   = username[0].toUpperCase()
@@ -208,7 +208,7 @@ export function RatingDetailFull({ avgRating, distribution, categoryAvgs, accent
 }
 
 /* ─── Rating Badge horizontal (Image Airbnb) ────────────────────────────────── */
-export function RatingHeroDetail({ avgRating, reviewCount, accentColor }: {
+export function RatingHeroDetail({ avgRating, reviewCount }: {
   avgRating: number
   reviewCount: number
   accentColor: string
@@ -399,7 +399,7 @@ export default function ReviewSection({ reviews, avgRating, distribution, catego
 
         {reviews.length === 0 ? (
           <div style={{ background: 'color-mix(in srgb, var(--brand) 2%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', borderRadius: 14, padding: '64px', textAlign: 'center' }}>
-            <p style={{ color: SILVER, fontSize: 14, margin: 0 }}>Pas encore d'avis, sois le premier !</p>
+            <p style={{ color: SILVER, fontSize: 14, margin: 0 }}>Pas encore d&apos;avis, sois le premier !</p>
           </div>
         ) : (
           <>

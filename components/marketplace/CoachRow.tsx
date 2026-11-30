@@ -8,7 +8,7 @@ const CARD_W = 300
 const CARD_H = 340
 
 /* ─── Rangée scrollable façon Netflix, adaptée aux CoachCard ─────────────────── */
-export default function CoachRow({ title, subtitle, coaches, accentColor, onOpen }: {
+export default function CoachRow({ title, subtitle, coaches, onOpen }: {
   title: string
   subtitle: string
   coaches: any[]

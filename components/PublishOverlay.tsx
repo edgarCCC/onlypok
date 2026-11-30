@@ -25,9 +25,6 @@ export default function PublishOverlay({ type, title, onDone }: Props) {
     }
   }, [phase, onDone])
 
-  const labels: Record<string, string> = { formation: 'formation', video: 'vidéo', coaching: 'offre de coaching' }
-  const label = labels[type] ?? 'contenu'
-
   return (
     <div style={{
       position: 'fixed', inset: 0, zIndex: 1000,
@@ -73,7 +70,7 @@ export default function PublishOverlay({ type, title, onDone }: Props) {
               Félicitations !
             </p>
             <p style={{ fontSize: 15, color: SILVER, marginBottom: 6 }}>
-              Ton contenu <span style={{ color: CREAM, fontWeight: 600 }}>"{title}"</span>
+              Ton contenu <span style={{ color: CREAM, fontWeight: 600 }}>&quot;{title}&quot;</span>
             </p>
             <p style={{ fontSize: 15, color: 'var(--brand)', fontWeight: 600 }}>est maintenant en ligne.</p>
           </div>

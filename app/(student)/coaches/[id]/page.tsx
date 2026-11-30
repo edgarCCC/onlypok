@@ -58,7 +58,7 @@ function Stars({ rating, size = 12 }: { rating: number; size?: number }) {
   )
 }
 
-function ContentLink({ f, cardColor, icon }: { f: Formation; cardColor: string; icon: React.ReactNode }) {
+function ContentLink({ f, icon }: { f: Formation; cardColor: string; icon: React.ReactNode }) {
   return (
     <Link href={`/formations/${f.id}`} className="coach-formation-link" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px', borderRadius: 12, border: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', background: 'color-mix(in srgb, var(--brand) 2%, transparent)', textDecoration: 'none', transition: 'background 0.15s, border-color 0.15s' }}>
       <div style={{ width: 80, height: 52, borderRadius: 8, flexShrink: 0, overflow: 'hidden', background: 'var(--surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
@@ -262,7 +262,7 @@ export default function CoachProfilePage() {
                   </div>
                 )}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 13, color: SILVER }}>
-                  {coach.years_experience && <span><Clock size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />{coach.years_experience} an{coach.years_experience > 1 ? 's' : ''} d'expérience</span>}
+                  {coach.years_experience && <span><Clock size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />{coach.years_experience} an{coach.years_experience > 1 ? 's' : ''} d&apos;expérience</span>}
                   {coach.hourly_rate && <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>{coachingPriceText(coach.hourly_rate)}€<span style={{ color: SILVER, fontWeight: 400 }}>/h</span></span>}
                 </div>
 
@@ -303,7 +303,7 @@ export default function CoachProfilePage() {
                 </Link>
               ) : (
                 <div style={{ padding: '13px 24px', borderRadius: 12, border: '1px solid color-mix(in srgb, var(--brand) 10%, transparent)', color: SILVER, fontSize: 13 }}>
-                  Pas d'offre disponible
+                  Pas d&apos;offre disponible
                 </div>
               )}
             </div>
@@ -555,7 +555,7 @@ export default function CoachProfilePage() {
                 {coach.years_experience && coach.years_experience > 0 && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                     <Clock size={13} color={SILVER} />
-                    <span style={{ fontSize: 13, color: SILVER }}><span style={{ color: CREAM, fontWeight: 600 }}>{coach.years_experience} an{coach.years_experience > 1 ? 's' : ''}</span> d'expérience</span>
+                    <span style={{ fontSize: 13, color: SILVER }}><span style={{ color: CREAM, fontWeight: 600 }}>{coach.years_experience} an{coach.years_experience > 1 ? 's' : ''}</span> d&apos;expérience</span>
                   </div>
                 )}
                 {avgRating !== null && (
@@ -577,7 +577,7 @@ export default function CoachProfilePage() {
             {!bookingHref && (
               <div style={{ textAlign: 'center', padding: '10px 0' }}>
                 <ChevronDown size={16} color="var(--text-3)" />
-                <p style={{ fontSize: 11, color: 'var(--text-3)', margin: '4px 0 0' }}>Pas d'offre disponible pour le moment</p>
+                <p style={{ fontSize: 11, color: 'var(--text-3)', margin: '4px 0 0' }}>Pas d&apos;offre disponible pour le moment</p>
               </div>
             )}
           </div>

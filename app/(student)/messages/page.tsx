@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
-import { Send, Search, MessageSquare, Inbox, Check, CheckCheck, Plus, Paperclip, FileText, X } from 'lucide-react'
+import { Send, Search, MessageSquare, Inbox, Check, CheckCheck, Plus, Paperclip, FileText } from 'lucide-react'
 import FourAcesLoader from '@/components/FourAcesLoader'
 
 const BG       = 'var(--bg)'

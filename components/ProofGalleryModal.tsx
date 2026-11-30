@@ -25,7 +25,6 @@ export interface Proof {
 export default function ProofGalleryModal({
   proofs,
   coachName,
-  accentColor,
   onClose,
 }: {
   proofs: Proof[]

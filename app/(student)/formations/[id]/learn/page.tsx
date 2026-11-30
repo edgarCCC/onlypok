@@ -21,7 +21,6 @@ const SURF   = 'color-mix(in srgb, var(--overlay) 3%, transparent)'
 const BORDER = 'color-mix(in srgb, var(--overlay) 7%, transparent)'
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
-const DIM    = 'color-mix(in srgb, var(--brand) 22%, transparent)'
 const EMER   = 'var(--gain)'
 
 type ProgressRow = { lesson_id: string }
@@ -35,7 +34,7 @@ function getEmbedUrl(url: string): { src: string; isNative: boolean } {
 }
 
 /* ── Inline video player ─────────────────────────────────────────────────── */
-function VideoPlayer({ url, thumbnailUrl, typeColor, onFullscreen }: {
+function VideoPlayer({ url, thumbnailUrl, onFullscreen }: {
   url: string | null
   thumbnailUrl?: string | null
   typeColor: string
@@ -164,7 +163,7 @@ function VideoNotes({ formationId, currentLesson, typeColor, collapsed, setColla
       <div style={{ flex: 1, padding: '14px 16px', display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto' }}>
         <p style={{ fontSize: 11, color: 'var(--text-3)', lineHeight: 1.5 }}>
           {currentLesson
-            ? <>Notes · <span style={{ color: SILVER, fontWeight: 600 }}>"{currentLesson.title}"</span></>
+            ? <>Notes · <span style={{ color: SILVER, fontWeight: 600 }}>&quot;{currentLesson.title}&quot;</span></>
             : 'Notes générales'}
         </p>
         <textarea
