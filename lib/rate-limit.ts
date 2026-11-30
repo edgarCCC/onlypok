@@ -1,10 +1,11 @@
 /**
- * Rate-limiter mémoire (token bucket par clé) — anti-abus léger.
+ * Rate-limiter.
  *
- * Suffisant pour freiner le brute-force et le brûlage de crédits API sur une
- * instance. Note : la mémoire n'est pas partagée entre instances serverless ;
- * pour une limite stricte globale, passer à Upstash/Vercel KV. C'est déjà une
- * barrière efficace contre les scripts d'abus basiques.
+ * rateLimit : bucket mémoire par clé, synchrone. Non partagé entre instances
+ * serverless : suffit pour les routes publiques peu sensibles.
+ * rateLimitShared : compteur partagé dans Supabase (sql/rate-limit.sql), avec
+ * repli sur le bucket mémoire si la RPC manque ou échoue (fail-open : une
+ * panne Supabase ne doit pas bloquer un paiement).
  */
 
 interface Bucket {
@@ -41,6 +42,52 @@ export function rateLimit(key: string, limit: number, windowMs: number): RateLim
 
   bucket.count += 1
   return { ok: true, retryAfter: 0 }
+}
+
+/** Limites des routes branchées sur rateLimitShared (clé : `nom:userId`). */
+export const RATE_LIMITS = {
+  checkout:            { limit: 10, windowMs: 60_000 },
+  bookingAction:       { limit: 20, windowMs: 60_000 },  // confirm-slot, accept, decline, cancel
+  upload:              { limit: 20, windowMs: 600_000 },
+  coachApply:          { limit: 5,  windowMs: 60_000 },
+  coachOnboarding:     { limit: 10, windowMs: 60_000 },
+  synthesize:          { limit: 15, windowMs: 60_000 },
+} as const
+
+type RateLimitRpc = (fn: 'rate_limit_hit', args: { p_key: string; p_limit: number; p_window_seconds: number }) =>
+  PromiseLike<{ data: unknown; error: { message: string } | null }>
+
+let fallbackLogged = false
+
+/**
+ * Limite partagée entre instances (table public.rate_limits). `rpc` n'est
+ * passé que par les tests ; par défaut, client service role.
+ */
+export async function rateLimitShared(
+  key: string, limit: number, windowMs: number, rpc?: RateLimitRpc,
+): Promise<RateLimitResult> {
+  try {
+    if (!rpc) {
+      // Import tardif : lib/supabase/server tire next/headers, inutile hors requête.
+      const { createAdminSupabaseClient } = await import('./supabase/server')
+      const admin = createAdminSupabaseClient()
+      rpc = (fn, args) => admin.rpc(fn, args)
+    }
+    const { data, error } = await rpc('rate_limit_hit', {
+      p_key: key, p_limit: limit, p_window_seconds: Math.max(1, Math.ceil(windowMs / 1000)),
+    })
+    if (error) throw new Error(error.message)
+    const row = (Array.isArray(data) ? data[0] : data) as { ok?: unknown; retry_after?: unknown } | null
+    if (typeof row?.ok !== 'boolean') throw new Error('réponse inattendue')
+    return { ok: row.ok, retryAfter: row.ok ? 0 : Math.max(1, Number(row.retry_after) || 1) }
+  } catch (err) {
+    if (!fallbackLogged) {
+      fallbackLogged = true
+      console.warn('[rate-limit] rate_limit_hit indisponible (lance sql/rate-limit.sql ?), repli sur la mémoire :',
+        err instanceof Error ? err.message : err)
+    }
+    return rateLimit(key, limit, windowMs)
+  }
 }
 
 /** Réponse 429 standard (à renvoyer telle quelle depuis une route). */

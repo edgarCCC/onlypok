@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { sniffMime } from '@/lib/file-type'
 import { readFormFile } from '@/lib/validate'
 
@@ -9,6 +10,8 @@ export async function POST(req: NextRequest) {
   const userClient = await createServerSupabaseClient()
   const { data: { user } } = await userClient.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const limit = await rateLimitShared(`upload-message-attachment:${user.id}`, RATE_LIMITS.upload.limit, RATE_LIMITS.upload.windowMs)
+  if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   // Q11 — multipart obligatoire (415), formulaire lisible, champ `file` présent et non vide (400), 10 Mo max (413)
   const upload = await readFormFile(req, { tag: 'upload-message-attachment', maxBytes: MAX_SIZE, tooLargeMessage: 'Fichier trop lourd (max 10 Mo)' })

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Anthropic from '@anthropic-ai/sdk'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
-import { rateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { object, optional, readJsonBody, string } from '@/lib/validate'
 
 export const maxDuration = 60
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
   // Anti-abus (brûlage de crédits API) : 15 synthèses / minute / utilisateur.
-  const limit = rateLimit(`synthesize:${user.id}`, 15, 60_000)
+  const limit = await rateLimitShared(`synthesize:${user.id}`, RATE_LIMITS.synthesize.limit, RATE_LIMITS.synthesize.windowMs)
   if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   const body = await readJsonBody(req, SynthesizeBody, { tag: 'ai/synthesize', maxBytes: MAX_BODY_BYTES })

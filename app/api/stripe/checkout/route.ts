@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { validateSlot, supabaseSlotStore, SLOT_REJECTION_HTTP } from '@/lib/slots'
 import { int, object, optional, readJsonBody, string, uuid } from '@/lib/validate'
 import { resolveAppOrigin } from '@/lib/app-origin'
@@ -26,6 +27,8 @@ export async function POST(req: NextRequest) {
     const supabase = await createServerSupabaseClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
+    const limit = await rateLimitShared(`checkout:${user.id}`, RATE_LIMITS.checkout.limit, RATE_LIMITS.checkout.windowMs)
+    if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
     const body = await readJsonBody(req, CheckoutBody, { tag: 'stripe/checkout' })
     if (!body.ok) return body.response

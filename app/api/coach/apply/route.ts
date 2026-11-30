@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import type { PostgrestError, SupabaseClient, User } from '@supabase/supabase-js'
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
-import { rateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { boolean, object, optional, readJsonBody } from '@/lib/validate'
 import { sendCoachWelcomeEmail } from '@/lib/email'
 
@@ -35,8 +35,6 @@ const TERMS_COLUMN = 'coach_terms_accepted_at'
 const SUSPENDED_COLUMN = 'coach_suspended_at'
 const MISSING_COLUMN_CODES = new Set(['PGRST204', '42703'])
 const UNIQUE_VIOLATION = '23505'
-const APPLY_RATE_LIMIT = 5          // tentatives…
-const APPLY_RATE_WINDOW_MS = 60_000 // …par minute et par utilisateur
 const USERNAME_MAX_LENGTH = 24
 const USERNAME_RETRIES = 3
 
@@ -106,7 +104,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await userClient.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Connecte-toi pour continuer' }, { status: 401 })
 
-  const limit = rateLimit(`coach-apply:${user.id}`, APPLY_RATE_LIMIT, APPLY_RATE_WINDOW_MS)
+  const limit = await rateLimitShared(`coach-apply:${user.id}`, RATE_LIMITS.coachApply.limit, RATE_LIMITS.coachApply.windowMs)
   if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   // Content-Type (415), taille (413), JSON et schéma (400) : lib/validate.ts

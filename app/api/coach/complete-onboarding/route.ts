@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
-import { rateLimit, tooManyRequests } from '@/lib/rate-limit'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { formFromProfile, onboardingComplete } from '@/app/(coach)/coach/profile/coach-profile'
 import { sendCoachProfileLiveEmail } from '@/lib/email'
 
@@ -18,15 +18,13 @@ import { sendCoachProfileLiveEmail } from '@/lib/email'
  */
 
 const SUSPENDED_COLUMN = 'coach_suspended_at'
-const RATE_LIMIT = 10
-const RATE_WINDOW_MS = 60_000
 
 export async function POST() {
   const userClient = await createServerSupabaseClient()
   const { data: { user } } = await userClient.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Connecte-toi pour continuer' }, { status: 401 })
 
-  const limit = rateLimit(`coach-complete-onboarding:${user.id}`, RATE_LIMIT, RATE_WINDOW_MS)
+  const limit = await rateLimitShared(`coach-complete-onboarding:${user.id}`, RATE_LIMITS.coachOnboarding.limit, RATE_LIMITS.coachOnboarding.windowMs)
   if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   const admin = createAdminSupabaseClient()

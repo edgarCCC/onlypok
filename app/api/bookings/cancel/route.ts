@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
+import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { sendAdminAlertEmail, sendCoachSessionCancelledEmail, sendStudentRequestExpiredEmail, sendStudentSessionCancelledEmail } from '@/lib/email'
 import { isBookingRefunded, releaseDeclinedBookingPayment } from '@/lib/bookings'
 import { isPackExpired, packAnchorSessionId } from '@/lib/packs'
@@ -31,6 +32,8 @@ export async function POST(req: NextRequest) {
   const supabase = await createServerSupabaseClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.json({ error: 'Unauthenticated' }, { status: 401 })
+  const limit = await rateLimitShared(`cancel:${user.id}`, RATE_LIMITS.bookingAction.limit, RATE_LIMITS.bookingAction.windowMs)
+  if (!limit.ok) return tooManyRequests(limit.retryAfter)
 
   const body = await readJsonBody(req, CancelBody, { tag: 'bookings/cancel' })
   if (!body.ok) return body.response
