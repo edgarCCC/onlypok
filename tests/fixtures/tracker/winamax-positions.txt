@@ -1,0 +1,194 @@
+Winamax Poker - Tournament "Expresso" buyIn: 4.50€ + 0.50€ level: 1 - HandId: #100-1-200 - Holdem no limit (10/20) - 2026/01/02 11:42:06 UTC
+Table: 'Expresso(9000001)#001' 3-max (real money) Seat #1 is the button
+Seat 1: Villain1 (660)
+Seat 2: Hero (840)
+*** ANTE/BLINDS ***
+Villain1 posts small blind 10
+Hero posts big blind 20
+Dealt to Hero [5c 7d]
+*** PRE-FLOP ***
+Villain1 calls 10
+Hero checks
+
+
+Winamax Poker - Tournament "Expresso" buyIn: 4.50€ + 0.50€ level: 1 - HandId: #100-2-200 - Holdem no limit (10/20) - 2026/01/03 11:40:56 UTC
+Table: 'Expresso(9000002)#001' 3-max (real money) Seat #2 is the button
+Seat 1: Villain1 (500)
+Seat 2: Hero (500)
+Seat 3: Villain2 (500)
+*** ANTE/BLINDS ***
+Villain2 posts small blind 10
+Villain1 posts big blind 20
+Dealt to Hero [Tc 2d]
+*** PRE-FLOP ***
+Hero folds
+Villain2 raises 40 to 60
+Villain1 raises 120 to 180
+Villain2 calls 120
+
+
+Winamax Poker - Tournament "FUSION" buyIn: 4.50€ + 0.50€ level: 1 - HandId: #100-3-200 - Holdem no limit (25/100/200) - 2026/01/04 08:33:23 UTC
+Table: 'FUSION(9000003)#001' 6-max (real money) Seat #1 is the button
+Seat 1: Hero (19875, 2€ bounty)
+Seat 2: Villain1 (17000, 2€ bounty)
+Seat 3: Villain2 (20150, 2€ bounty)
+Seat 4: Villain3 (17561, 2€ bounty)
+Seat 5: Villain4 (19975, 2€ bounty)
+Seat 6: Villain5 (20000, 2€ bounty)
+*** ANTE/BLINDS ***
+Villain2 posts ante 25
+Villain3 posts ante 25
+Hero posts ante 25
+Villain4 posts ante 25
+Villain5 posts ante 25
+Villain2 posts small blind 100
+Villain3 posts big blind 200
+Dealt to Hero [4s Kh]
+*** PRE-FLOP ***
+Villain4 folds
+Villain5 raises 625 to 825
+Hero folds
+Villain2 folds
+Villain3 folds
+Villain5 collected 1250 from pot
+
+
+Winamax Poker - Tournament "FUSION" buyIn: 4.50€ + 0.50€ level: 1 - HandId: #100-4-200 - Holdem no limit (25/100/200) - 2026/01/05 08:48:17 UTC
+Table: 'FUSION(9000004)#001' 6-max (real money) Seat #4 is the button
+Seat 1: Villain1 (19850, 2€ bounty)
+Seat 2: Villain2 (12456, 2€ bounty)
+Seat 3: Villain3 (7131, 2€ bounty)
+Seat 4: Hero (25219, 2€ bounty)
+Seat 5: Villain4 (20275, 2€ bounty)
+Seat 6: Villain5 (19950, 2€ bounty)
+*** ANTE/BLINDS ***
+Villain4 posts ante 25
+Villain5 posts ante 25
+Villain1 posts ante 25
+Villain2 posts ante 25
+Villain3 posts ante 25
+Hero posts ante 25
+Villain4 posts small blind 100
+Villain5 posts big blind 200
+Dealt to Hero [Ts 9c]
+*** PRE-FLOP ***
+Villain1 folds
+Villain2 folds
+Villain3 folds
+Hero raises 300 to 500
+Villain4 folds
+Villain5 calls 300
+
+
+Winamax Poker - Tournament "MYSTERY KO" buyIn: 4.50€ + 0.50€ level: 5 - HandId: #100-5-200 - Holdem no limit (50/200/400) - 2026/01/06 09:49:10 UTC
+Table: 'MYSTERY KO(9000005)#001' 6-max (real money) Seat #3 is the button
+Seat 1: Villain1 (24301)
+Seat 2: Villain2 (14197)
+Seat 3: Hero (43946)
+Seat 4: Villain3 (10732)
+Seat 5: Villain4 (20619)
+Seat 6: Villain5 (19990)
+*** ANTE/BLINDS ***
+Villain3 posts ante 50
+Villain4 posts ante 50
+Villain1 posts ante 50
+Villain2 posts ante 50
+Hero posts ante 50
+Villain5 posts ante 50
+Villain3 posts small blind 200
+Villain4 posts big blind 400
+Dealt to Hero [Ks Ac]
+*** PRE-FLOP ***
+Villain5 folds
+Villain1 folds
+Villain2 raises 400 to 800
+Hero raises 1600 to 2400
+Villain3 folds
+Villain4 folds
+Villain2 raises 4800 to 7200
+Hero raises 36696 to 43896 and is all-in
+Villain2 calls 6947 and is all-in
+
+
+Winamax Poker - Tournament "MYSTERY KO" buyIn: 4.50€ + 0.50€ level: 20 - HandId: #100-6-200 - Holdem no limit (700/3000/6000) - 2026/01/07 20:32:48 UTC
+Table: 'MYSTERY KO(9000006)#001' 9-max (real money) Seat #9 is the button
+Seat 1: Villain1 (383584)
+Seat 2: Villain2 (303873)
+Seat 3: Villain3 (111908)
+Seat 4: Villain4 (136188)
+Seat 5: Villain5 (340444)
+Seat 6: Villain6 (150282)
+Seat 7: Villain7 (185303)
+Seat 8: Villain8 (94086)
+Seat 9: Hero (134332)
+*** ANTE/BLINDS ***
+Villain1 posts ante 700
+Villain2 posts ante 700
+Villain3 posts ante 700
+Villain4 posts ante 700
+Villain5 posts ante 700
+Villain6 posts ante 700
+Villain7 posts ante 700
+Villain8 posts ante 700
+Hero posts ante 700
+Villain1 posts small blind 3000
+Villain2 posts big blind 6000
+Dealt to Hero [Kd Jh]
+*** PRE-FLOP ***
+Villain3 folds
+Villain4 raises 129488 to 135488 and is all-in
+Villain5 folds
+Villain6 folds
+Villain7 folds
+Villain8 folds
+Hero folds
+Villain1 folds
+Villain2 folds
+Villain4 collected 150788 from pot
+
+
+Winamax Poker - Tournament "FUSION" buyIn: 4.50€ + 0.50€ level: 6 - HandId: #100-7-200 - Holdem no limit (60/250/500) - 2026/01/08 09:31:20 UTC
+Table: 'FUSION(9000007)#001' 6-max (real money) Seat #5 is the button
+Seat 1: Hero (42620, 2€ bounty)
+Seat 2: Villain1 (35420, 2€ bounty)
+Seat 3: Villain2 (14307, 2€ bounty)
+Seat 4: Villain3 (107991, 2€ bounty)
+Seat 6: Villain4 (22939, 2€ bounty)
+*** ANTE/BLINDS ***
+Villain4 posts ante 60
+Hero posts ante 60
+Villain1 posts ante 60
+Villain2 posts ante 60
+Villain3 posts ante 60
+Villain4 posts small blind 250
+Hero posts big blind 500
+Dealt to Hero [Th Jd]
+*** PRE-FLOP ***
+Villain1 raises 750 to 1250
+Villain2 folds
+Villain3 folds
+Villain4 folds
+Hero calls 750
+
+
+Winamax Poker - Tournament "FUSION" buyIn: 4.50€ + 0.50€ level: 10 - HandId: #100-8-200 - Holdem no limit (120/500/1000) - 2026/01/09 10:02:08 UTC
+Table: 'FUSION(9000008)#001' 6-max (real money) Seat #3 is the button
+Seat 1: Hero (117077, 2€ bounty)
+Seat 2: Villain1 (37698, 2€ bounty)
+Seat 3: Villain2 (170944, 2€ bounty)
+Seat 5: Villain3 (25687, 2€ bounty)
+Seat 6: Villain4 (20000, 2€ bounty)
+*** ANTE/BLINDS ***
+Villain3 posts ante 120
+Hero posts ante 120
+Villain1 posts ante 120
+Villain2 posts ante 120
+Villain4 posts ante 120
+Villain3 posts big blind 1000
+Dealt to Hero [9s 3s]
+*** PRE-FLOP ***
+Villain4 folds
+Hero folds
+Villain1 folds
+Villain2 raises 1000 to 2000
+Villain3 calls 1000

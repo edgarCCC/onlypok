@@ -1,7 +1,9 @@
+import { readFileSync } from 'fs'
+import { resolve } from 'path'
 import { test, expect } from '@playwright/test'
 import { buildBetclicTournaments, parseBetclicHands } from '../../lib/tracker/betclic'
 import { importFiles } from '../../lib/tracker/import'
-import { readPreflop, type PreflopAction } from '../../lib/tracker/types'
+import { aggregatePositions, heroPosition, readPreflop, type PreflopAction } from '../../lib/tracker/types'
 import { buildWinamaxTournaments, parseWinamaxHands, parseWinamaxSummaries, winamaxFileKind, winamaxFormat } from '../../lib/tracker/winamax'
 
 /* Moteur du tracker : lecture des fichiers Winamax et Betclic. Fichiers d'exemple écrits pour les tests, noms inventés.
@@ -36,14 +38,14 @@ const act = (hero: boolean, kind: PreflopAction['kind']): PreflopAction => ({ he
 
 test.describe('Tracker : avant le flop', () => {
   test('relancer en premier : VPIP et PFR, pas de sur-relance possible', () => {
-    expect(readPreflop([act(true, 'raise'), act(false, 'fold')])).toEqual({ vpip: true, pfr: true, threeBetChance: false, threeBet: false })
+    expect(readPreflop([act(true, 'raise'), act(false, 'fold')])).toEqual({ vpip: true, pfr: true, threeBetChance: false, threeBet: false, stealChance: false, steal: false })
   })
   test('relancer face à une relance : c’est une sur-relance', () => {
     expect(readPreflop([act(false, 'raise'), act(true, 'raise')])).toMatchObject({ pfr: true, threeBetChance: true, threeBet: true })
   })
   test('payer ou passer face à une relance : une occasion manquée, pas une sur-relance', () => {
-    expect(readPreflop([act(false, 'raise'), act(true, 'call')])).toEqual({ vpip: true, pfr: false, threeBetChance: true, threeBet: false })
-    expect(readPreflop([act(false, 'raise'), act(true, 'fold')])).toEqual({ vpip: false, pfr: false, threeBetChance: true, threeBet: false })
+    expect(readPreflop([act(false, 'raise'), act(true, 'call')])).toEqual({ vpip: true, pfr: false, threeBetChance: true, threeBet: false, stealChance: false, steal: false })
+    expect(readPreflop([act(false, 'raise'), act(true, 'fold')])).toEqual({ vpip: false, pfr: false, threeBetChance: true, threeBet: false, stealChance: false, steal: false })
   })
   test('face à deux relances, ce n’est plus une occasion de sur-relance', () => {
     expect(readPreflop([act(false, 'raise'), act(false, 'raise'), act(true, 'raise')])).toMatchObject({ pfr: true, threeBetChance: false, threeBet: false })
@@ -52,7 +54,7 @@ test.describe('Tracker : avant le flop', () => {
     expect(readPreflop([act(true, 'call'), act(false, 'raise'), act(true, 'raise')])).toMatchObject({ vpip: true, pfr: true, threeBet: false })
   })
   test('checker en grosse blind : ni VPIP ni PFR', () => {
-    expect(readPreflop([act(false, 'call'), act(true, 'check')])).toEqual({ vpip: false, pfr: false, threeBetChance: false, threeBet: false })
+    expect(readPreflop([act(false, 'call'), act(true, 'check')])).toEqual({ vpip: false, pfr: false, threeBetChance: false, threeBet: false, stealChance: false, steal: false })
   })
 })
 
@@ -223,5 +225,109 @@ test.describe('Tracker : import', () => {
 
   test('aucun fichier : aucun tournoi, aucun plantage', () => {
     expect(importFiles([])).toEqual({ tournaments: [], report: { filesRead: 0, skipped: [], withoutResult: 0 } })
+  })
+})
+
+test.describe('Tracker : position du héros', () => {
+  // Sièges servis, siège du héros, siège de la grosse blind, petite blind postée
+  const at = (seats: number[], hero: number, bb: number, sb = true) => heroPosition(seats, hero, bb, sb)
+
+  test('tête-à-tête : le bouton poste la petite blind, l’autre est BB', () => {
+    expect(at([1, 4], 1, 4)).toEqual({ position: 'BTN', tableSize: 'hu' })
+    expect(at([1, 4], 4, 4)).toEqual({ position: 'BB', tableSize: 'hu' })
+  })
+  test('à 3 : BTN, SB, BB', () => {
+    expect([1, 2, 3].map((hero) => at([1, 2, 3], hero, 1)?.position)).toEqual(['BB', 'BTN', 'SB'])
+    expect(at([1, 2, 3], 2, 1)?.tableSize).toBe('short')
+  })
+  test('à 4, 5 et 6 : CO, puis MP, puis UTG s’ajoutent avant le bouton', () => {
+    expect([1, 2, 3, 4].map((hero) => at([1, 2, 3, 4], hero, 4)?.position)).toEqual(['CO', 'BTN', 'SB', 'BB'])
+    expect(at([1, 2, 3, 4, 5], 1, 5)).toEqual({ position: 'MP', tableSize: 'short' })
+    expect(at([1, 2, 3, 4, 5, 6], 1, 6)).toEqual({ position: 'UTG', tableSize: 'full' })
+  })
+  test('à 9 : les sièges en plus sont comptés en UTG', () => {
+    const nine = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    expect(nine.map((hero) => at(nine, hero, 9)?.position)).toEqual(['UTG', 'UTG', 'UTG', 'UTG', 'MP', 'CO', 'BTN', 'SB', 'BB'])
+  })
+  test('l’ordre de la table tourne : la BB au siège 2, le siège 9 est juste avant la SB', () => {
+    expect(at([1, 2, 3, 4, 5, 6, 7, 8, 9], 9, 2)?.position).toBe('BTN')
+  })
+  test('bouton mort : le siège vide est ignoré, le joueur avant la SB est le bouton', () => {
+    // Bouton annoncé au siège 5, vide ; SB au 6, BB au 1
+    expect([2, 3, 4, 6].map((hero) => at([1, 2, 3, 4, 6], hero, 1)?.position)).toEqual(['MP', 'CO', 'BTN', 'SB'])
+  })
+  test('petite blind absente : le joueur juste avant la BB est le bouton', () => {
+    expect([1, 2, 3].map((hero) => at([1, 2, 3, 5, 6], hero, 5, false)?.position)).toEqual(['MP', 'CO', 'BTN'])
+  })
+  test('héros ou grosse blind introuvable : position inconnue', () => {
+    expect(at([1, 2, 3], 4, 1)).toBeNull()
+    expect(at([1, 2, 3], 1, 7)).toBeNull()
+  })
+})
+
+test.describe('Tracker : vol des blinds', () => {
+  test('relancer en premier du CO, du BTN ou de la SB : un vol', () => {
+    for (const position of ['CO', 'BTN', 'SB'] as const) {
+      expect(readPreflop([act(false, 'fold'), act(true, 'raise')], position)).toMatchObject({ stealChance: true, steal: true })
+    }
+  })
+  test('passer quand personne n’est entré : une occasion de vol manquée', () => {
+    expect(readPreflop([act(false, 'fold'), act(true, 'fold')], 'BTN')).toMatchObject({ stealChance: true, steal: false })
+  })
+  test('un limp ou une relance avant le héros : plus d’occasion de vol', () => {
+    expect(readPreflop([act(false, 'call'), act(true, 'raise')], 'BTN')).toMatchObject({ stealChance: false, steal: false })
+    expect(readPreflop([act(false, 'raise'), act(true, 'raise')], 'SB')).toMatchObject({ stealChance: false, steal: false, threeBet: true })
+  })
+  test('ailleurs qu’au CO, au BTN ou à la SB, ou sans position : jamais de vol', () => {
+    expect(readPreflop([act(true, 'raise')], 'MP')).toMatchObject({ stealChance: false, steal: false })
+    expect(readPreflop([act(true, 'raise')])).toMatchObject({ stealChance: false, steal: false })
+  })
+})
+
+/* Extraits réels anonymisés (pseudos, identifiants, dates et buy-ins remplacés ; la suite des actions est d'origine). */
+const fixture = (name: string) => readFileSync(resolve('tests/fixtures/tracker', name), 'utf8')
+type Counted = { position: string | null; tableSize: string | null; vpip: boolean; pfr: boolean; threeBetChance: boolean; threeBet: boolean; stealChance: boolean; steal: boolean }
+const brief = (hand: Counted) => [hand.position, hand.tableSize, ...(['vpip', 'pfr', 'threeBetChance', 'threeBet', 'stealChance', 'steal'] as const).filter((key) => hand[key])].join(' ')
+
+test.describe('Tracker : positions sur des mains réelles', () => {
+  test('Winamax : tête-à-tête, 3, 6 et 9 joueurs, bouton mort, SB absente, joueur assis mais pas servi', () => {
+    expect(parseWinamaxHands(fixture('winamax-positions.txt')).map(brief)).toEqual([
+      'BB hu', // tête-à-tête, check en BB
+      'BTN short stealChance', // Expresso à 3 : passe en premier, occasion de vol manquée
+      'BTN short threeBetChance', // annoncé 6-max, mais le siège 2 n'est pas servi (ni ante ni action) : 5 joueurs
+      'BTN full vpip pfr stealChance steal', // vol du bouton
+      'BTN full vpip pfr threeBetChance threeBet', // sur-relance du bouton
+      'BTN full threeBetChance', // 9 joueurs, bouton au siège 9
+      'BB short vpip threeBetChance', // bouton mort (siège 5 vide)
+      'MP short', // petite blind absente
+    ])
+  })
+
+  test('Betclic : tête-à-tête, Spin à 3, 6 et 8 joueurs, vol de la SB', () => {
+    expect(parseBetclicHands(fixture('betclic-positions.txt')).map(brief)).toEqual([
+      'BB hu vpip threeBetChance', // [BTN SB] en face
+      'BB short vpip threeBetChance',
+      'UTG full',
+      'SB short vpip pfr stealChance steal',
+      'MP full threeBetChance', // 8 joueurs
+    ])
+  })
+
+  test('les mains se regroupent par position et taille de table', () => {
+    const rows = aggregatePositions(parseWinamaxHands(fixture('winamax-positions.txt')))
+    expect(rows).toContainEqual({ position: 'BTN', tableSize: 'full', hands: 3, vpip: 2, pfr: 2, threebetOpp: 2, threebet: 1, stealOpp: 1, steal: 1 })
+    expect(rows).toContainEqual({ position: 'BTN', tableSize: 'short', hands: 2, vpip: 0, pfr: 0, threebetOpp: 1, threebet: 0, stealOpp: 1, steal: 0 })
+    expect(rows.reduce((total, row) => total + row.hands, 0)).toBe(8)
+  })
+
+  test('une main sans position reconnue compte dans le tournoi, pas dans les positions', () => {
+    const text = hand('42', 1, '19:01:00', 'Hero Test folds').replace('Vilain B posts big blind 200', 'Vilain B posts ante 200')
+    const [tournament] = buildWinamaxTournaments([], parseWinamaxHands(text))
+    expect(tournament).toMatchObject({ hands: 1, positions: [] })
+  })
+
+  test('chaque tournoi porte ses lignes par position', () => {
+    const [tournament] = buildBetclicTournaments(parseBetclicHands(fixture('betclic-positions.txt')).filter((played) => played.gameId === 'FIXTURE-GAME-4'))
+    expect(tournament.positions).toEqual([{ position: 'SB', tableSize: 'short', hands: 1, vpip: 1, pfr: 1, threebetOpp: 0, threebet: 0, stealOpp: 1, steal: 1 }])
   })
 })

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import {
-  NO_FILTER, breakdown, byBuyIn, byMonth, byWeekday, computeBankroll, filterTournaments, finishes, fromRow, periodStart, profitCurve, recentResults, splitNewAndKnown, summarize, swings, toRow,
+  NO_FILTER, breakdown, byBuyIn, byMonth, byWeekday, computeBankroll, filterTournaments, finishes, fromRow, periodStart, profitCurve, recentResults, savePositionStats, splitNewAndKnown, summarize, swings, toPositionRows, toRow,
   type CashSession, type Played, type TournamentRow, type Transaction,
 } from '../../lib/tracker/stats'
 import type { Tournament } from '../../lib/tracker/types'
@@ -44,7 +44,7 @@ test.describe('Tracker : lignes de la base', () => {
     const tournament: Tournament = {
       room: 'betclic', id: 'G1', name: 'SPARRING', startedAt: new Date('2026-07-01T23:50:00Z'), buyIn: { prize: 10, bounty: 0, rake: 0, total: 10 },
       placement: 9, fieldSize: null, prizePool: 500, prizeWon: 31.5, bountiesWon: 2.25, netProfit: 23.75, durationSecs: 500, format: 'ko', speed: 'normal', type: 'PKO',
-      heroName: 'Hero', hands: 2, vpipPct: 50, pfrPct: 0, threeBetPct: null,
+      heroName: 'Hero', hands: 2, vpipPct: 50, pfrPct: 0, threeBetPct: null, positions: [],
     }
     const saved = toRow(tournament, 'user-1')
     expect(saved).toMatchObject({ user_id: 'user-1', tournament_id: 'G1', room: 'betclic', date: '2026-07-01', placement: 9, total_players: null, net_profit: 23.75 })
@@ -141,7 +141,7 @@ test.describe('Tracker : courbes et bankroll', () => {
 
   test('un import distingue les nouveaux tournois de ceux déjà enregistrés', () => {
     const base = { name: 'X', startedAt: NOW, buyIn: { prize: 1, bounty: 0, rake: 0, total: 1 }, placement: 1, fieldSize: 3, prizePool: 0, prizeWon: 0, bountiesWon: 0, netProfit: 0, durationSecs: 0, format: 'classic', speed: '', type: '', heroName: '', hands: 0, vpipPct: null, pfrPct: null, threeBetPct: null } as const
-    const imported: Tournament[] = [{ ...base, room: 'winamax', id: 'a' }, { ...base, room: 'winamax', id: 'new' }, { ...base, room: 'betclic', id: 'a' }]
+    const imported: Tournament[] = [{ ...base, positions: [], room: 'winamax', id: 'a' }, { ...base, positions: [], room: 'winamax', id: 'new' }, { ...base, positions: [], room: 'betclic', id: 'a' }]
     const { fresh, already } = splitNewAndKnown(imported, [played({ id: 'a', key: 'winamax:a' })])
     expect(fresh.map((item) => `${item.room}:${item.id}`)).toEqual(['winamax:new', 'betclic:a'])
     expect(already).toHaveLength(1)
@@ -198,5 +198,57 @@ test.describe('Tracker : séries et classements', () => {
     expect(byBuyIn(list).map((slice) => `${slice.key}:${slice.summary.count}`)).toEqual(['micro:1', 'low:2'])
     // 9 novembre 2026 : lundi ; 10 : mardi ; 15 : dimanche
     expect(byWeekday(list).map((slice) => `${slice.label}:${slice.summary.count}`)).toEqual(['Lundi:1', 'Mardi:1', 'Dimanche:1'])
+  })
+})
+
+test.describe('Tracker : stats par position à l’import', () => {
+  const tournament: Tournament = {
+    room: 'winamax', id: '77', name: 'MYSTERY KO', startedAt: new Date('2026-07-01T23:50:00Z'), buyIn: { prize: 4.5, bounty: 0, rake: 0.5, total: 5 },
+    placement: null, fieldSize: null, prizePool: 0, prizeWon: 0, bountiesWon: 0, netProfit: -5, durationSecs: 0, format: 'mystery_ko', speed: '', type: 'tournament',
+    heroName: 'Hero', hands: 3, vpipPct: null, pfrPct: null, threeBetPct: null,
+    positions: [
+      { position: 'BTN', tableSize: 'full', hands: 2, vpip: 1, pfr: 1, threebetOpp: 0, threebet: 0, stealOpp: 2, steal: 1 },
+      { position: 'BB', tableSize: 'hu', hands: 1, vpip: 0, pfr: 0, threebetOpp: 1, threebet: 0, stealOpp: 0, steal: 0 },
+    ],
+  }
+  type Call = { table: string; rows: unknown[]; onConflict: string }
+  const store = (error: { code?: string; message: string } | null) => {
+    const calls: Call[] = []
+    return { calls, from: (table: string) => ({ upsert: async (rows: unknown[], options: { onConflict: string }) => { calls.push({ table, rows, onConflict: options.onConflict }); return { error } } }) }
+  }
+
+  test('une ligne par position et taille de table, avec room, format et jour du tournoi', () => {
+    expect(toPositionRows(tournament, 'user-1')).toEqual([
+      { user_id: 'user-1', tournament_id: '77', position: 'BTN', table_size: 'full', room: 'winamax', format: 'mystery_ko', played_on: '2026-07-01', hands: 2, vpip: 1, pfr: 1, threebet_opp: 0, threebet: 0, steal_opp: 2, steal: 1 },
+      { user_id: 'user-1', tournament_id: '77', position: 'BB', table_size: 'hu', room: 'winamax', format: 'mystery_ko', played_on: '2026-07-01', hands: 1, vpip: 0, pfr: 0, threebet_opp: 1, threebet: 0, steal_opp: 0, steal: 0 },
+    ])
+  })
+
+  test('enregistrement : un upsert sur la clé primaire, rien à envoyer sans mains', async () => {
+    const fake = store(null)
+    await savePositionStats(fake, [tournament, { ...tournament, id: '78', positions: [] }], 'user-1')
+    expect(fake.calls).toHaveLength(1)
+    expect(fake.calls[0]).toMatchObject({ table: 'tracker_position_stats', onConflict: 'user_id,tournament_id,position,table_size' })
+    expect(fake.calls[0].rows).toHaveLength(2)
+  })
+
+  test('table pas encore créée : l’import continue, un journal est écrit, aucune erreur ne remonte', async () => {
+    const fake = store({ code: 'PGRST205', message: "Could not find the table 'public.tracker_position_stats' in the schema cache" })
+    const logged: unknown[] = []
+    const original = console.warn
+    console.warn = (...args: unknown[]) => { logged.push(args) }
+    try {
+      await expect(savePositionStats(fake, [tournament], 'user-1')).resolves.toBeUndefined()
+    } finally { console.warn = original }
+    expect(logged).toHaveLength(1)
+  })
+
+  test('une panne réseau ne fait pas échouer l’import', async () => {
+    const broken = { from: () => ({ upsert: async () => { throw new Error('réseau coupé') } }) }
+    const original = console.error
+    console.error = () => {}
+    try {
+      await expect(savePositionStats(broken, [tournament], 'user-1')).resolves.toBeUndefined()
+    } finally { console.error = original }
   })
 })

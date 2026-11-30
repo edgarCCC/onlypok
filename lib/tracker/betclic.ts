@@ -1,8 +1,8 @@
 /* Betclic : un seul export, main par main, séparées par une ligne de tirets. Il n'y a pas de résumé de tournoi :
    le classement et le gain se lisent dans la main où le héros est éliminé, les primes au fil des mains. */
 import {
-  aggregatePreflop, cents, normalizeNewlines, readPreflop,
-  type PreflopAction, type PreflopStats, type Tournament, type TournamentFormat,
+  aggregatePositions, aggregatePreflop, cents, heroPosition, normalizeNewlines, readPreflop,
+  type Position, type PreflopAction, type PreflopStats, type TableSize, type Tournament, type TournamentFormat,
 } from './types'
 
 export interface BetclicHand extends PreflopStats {
@@ -18,6 +18,9 @@ export interface BetclicHand extends PreflopStats {
   placement: number | null
   prizeWon: number
   bountiesWon: number
+  /** `null` quand la position ne se déduit pas des sièges (héros ou grosse blind introuvable). */
+  position: Position | null
+  tableSize: TableSize | null
 }
 
 export const isBetclicFile = (text: string): boolean => text.includes('Site: Betclic.fr')
@@ -35,15 +38,22 @@ function section(block: string, name: string): string {
 
 const headerField = (header: string, label: string): string => header.match(new RegExp(`^${escapeRegExp(label)}:\\s*(.+)$`, 'm'))?.[1].trim() ?? ''
 
+interface Seat { seat: number; name: string; tags: string[] }
+
 /** Sièges : « Seat 1: Nom (740) [BB Hero] » en Spin, « Seat 5: Nom (159747, €6.00 bounty) [SB Hero] » en tournoi, parfois sans crochets. */
-function readSeats(players: string): { seats: number; heroName: string } {
-  let seats = 0
-  let heroName = ''
-  for (const seat of players.matchAll(/^Seat \d+:\s*(.+?)\s*\([^)]*\)(?:\s*\[([^\]]+)\])?\s*$/gm)) {
-    seats++
-    if (seat[2]?.split(/\s+/).includes('Hero')) heroName = seat[1].trim()
-  }
-  return { seats, heroName }
+function readSeats(players: string): Seat[] {
+  return [...players.matchAll(/^Seat (\d+):\s*(.+?)\s*\([^)]*\)(?:\s*\[([^\]]+)\])?\s*$/gm)]
+    .map((seat) => ({ seat: parseInt(seat[1], 10), name: seat[2].trim(), tags: seat[3]?.split(/\s+/) ?? [] }))
+}
+
+/** Position du héros d'après les tags [BB] et [SB]. Seuls les joueurs qui postent ou parlent avant le flop sont servis. */
+function seating(seats: readonly Seat[], preflop: string): { position: Position | null; tableSize: TableSize | null } {
+  const dealt = new Set([...preflop.matchAll(/^\d{2}:\d{2}:\d{2} - (.+?): /gm)].map((line) => line[1].trim()))
+  const served = seats.filter((seat) => dealt.has(seat.name))
+  const hero = served.find((seat) => seat.tags.includes('Hero'))
+  const bb = served.find((seat) => seat.tags.includes('BB'))
+  const found = hero && bb && heroPosition(served.map((seat) => seat.seat), hero.seat, bb.seat, served.some((seat) => seat.tags.includes('SB')))
+  return found || { position: null, tableSize: null }
 }
 
 /** Actions avant le flop : « 11:39:15 - Nom: Raises to 240 ». Les blinds postées ne comptent pas. */
@@ -72,7 +82,11 @@ function parseHand(block: string): BetclicHand | null {
   const playedAt = new Date(`${headerField(header, 'Date & Time').slice(0, 19).replace(' ', 'T')}Z`)
   if (!gameId || Number.isNaN(playedAt.getTime())) return null
 
-  const { seats, heroName } = readSeats(section(block, 'PLAYERS'))
+  const players = readSeats(section(block, 'PLAYERS'))
+  const seats = players.length
+  const heroName = players.find((seat) => seat.tags.includes('Hero'))?.name ?? ''
+  const preflop = section(block, 'PRE-FLOP')
+  const place = seating(players, preflop)
   const summary = section(block, 'SUMMARY')
   let placement: number | null = null
   let prizeWon = 0
@@ -100,7 +114,8 @@ function parseHand(block: string): BetclicHand | null {
     buyIn: parseFloat(headerField(header, 'Buy In')) || 0,
     prizePool: parseFloat(headerField(header, 'Prize pool')) || 0,
     bountiesWon: cents(bountiesWon),
-    ...readPreflop(preflopActions(section(block, 'PRE-FLOP'), heroName)),
+    ...place,
+    ...readPreflop(preflopActions(preflop, heroName), place.position),
   }
 }
 
@@ -152,6 +167,7 @@ export function buildBetclicTournaments(hands: readonly BetclicHand[]): Tourname
       heroName: played.find((hand) => hand.heroName)?.heroName ?? '',
       hands: played.length,
       ...aggregatePreflop(played),
+      positions: aggregatePositions(played),
     })
   }
   return tournaments.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())

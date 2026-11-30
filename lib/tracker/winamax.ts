@@ -1,8 +1,8 @@
 /* Winamax : deux sortes de fichiers par tournoi. Le résumé donne l'argent et le classement ; l'historique donne les mains.
    Un tournoi peut n'avoir que l'un des deux. Un re-entry produit plusieurs résumés pour le même identifiant. */
 import {
-  aggregatePreflop, cents, normalizeNewlines, readPreflop,
-  type BuyIn, type PreflopAction, type PreflopStats, type Tournament, type TournamentFormat,
+  aggregatePositions, aggregatePreflop, cents, heroPosition, normalizeNewlines, readPreflop,
+  type BuyIn, type Position, type PreflopAction, type PreflopStats, type TableSize, type Tournament, type TournamentFormat,
 } from './types'
 
 export interface WinamaxEntry {
@@ -27,6 +27,9 @@ export interface WinamaxHand extends PreflopStats {
   heroName: string
   playedAt: Date
   buyInTotal: number
+  /** `null` quand la position ne se déduit pas des sièges (héros ou grosse blind introuvable). */
+  position: Position | null
+  tableSize: TableSize | null
 }
 
 const SUMMARY_HEADER = /Winamax Poker - (?:Tournament summary|Résumé de tournoi) : /
@@ -140,6 +143,30 @@ function preflopActions(lines: readonly string[], heroName: string): PreflopActi
   return actions
 }
 
+const SPOKE = /^ (?:posts|raises|calls|folds|checks|bets)\b/
+
+/** Position du héros. Sont servis les joueurs qui postent (ante, blind) ou parlent avant le flop :
+    un joueur assis qui attend la grosse blind a une ligne « Seat » mais ne reçoit pas de cartes. */
+function seating(lines: readonly string[], heroName: string): { position: Position | null; tableSize: TableSize | null } {
+  const seats: { seat: number; name: string }[] = []
+  for (const line of lines.slice(1)) {
+    if (line.startsWith('*** ')) break
+    const seat = line.match(/^Seat (\d+): (.+) \([^()]*\)\s*$/)
+    if (seat) seats.push({ seat: parseInt(seat[1], 10), name: seat[2] })
+  }
+  // Les lignes des sections ANTE/BLINDS et PRE-FLOP
+  const start = lines.findIndex((line) => line.startsWith('*** ANTE/BLINDS ***'))
+  const end = lines.findIndex((line, index) => index > start && line.startsWith('*** ') && !line.startsWith('*** PRE-FLOP ***'))
+  const body = start === -1 ? [] : lines.slice(start + 1, end === -1 ? undefined : end)
+  const linesOf = (name: string) => body.filter((line) => line.startsWith(`${name} `) && SPOKE.test(line.slice(name.length)))
+  const served = seats.filter((seat) => linesOf(seat.name).length > 0)
+  const hero = served.find((seat) => seat.name === heroName)
+  const bb = served.find((seat) => linesOf(seat.name).some((line) => line.startsWith(`${seat.name} posts big blind`)))
+  const sbPosted = body.some((line) => line.includes(' posts small blind '))
+  const found = hero && bb && heroPosition(served.map((seat) => seat.seat), hero.seat, bb.seat, sbPosted)
+  return found || { position: null, tableSize: null }
+}
+
 /** Un fichier d'historique : une main par bloc, séparées par des lignes vides. */
 export function parseWinamaxHands(text: string): WinamaxHand[] {
   const hands: WinamaxHand[] = []
@@ -151,11 +178,13 @@ export function parseWinamaxHands(text: string): WinamaxHand[] {
     const heroName = lines.find((line) => line.startsWith('Dealt to '))?.match(/^Dealt to (.+) \[/)?.[1]
     const playedAt = readDate(header[3])
     if (!tournamentId || !heroName || !playedAt) continue
+    const place = seating(lines, heroName)
     hands.push({
       tournamentId, heroName, playedAt,
       tournamentName: header[1].trim(),
       buyInTotal: readBuyIn(header[2]).total,
-      ...readPreflop(preflopActions(lines, heroName)),
+      ...place,
+      ...readPreflop(preflopActions(lines, heroName), place.position),
     })
   }
   return hands
@@ -218,6 +247,7 @@ export function buildWinamaxTournaments(entries: readonly WinamaxEntry[], hands:
       heroName: summary?.heroName || played[0]?.heroName || '',
       hands: played.length,
       ...(played.length > 0 ? aggregatePreflop(played) : { vpipPct: null, pfrPct: null, threeBetPct: null }),
+      positions: aggregatePositions(played),
     })
   }
   return tournaments.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())

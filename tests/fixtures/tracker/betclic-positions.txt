@@ -1,0 +1,171 @@
+*** HEADER ***
+Site: Betclic.fr
+Game Mode: Spin
+Game Type: NL Texas Hold'em
+Game Name: Spin & Rush 10€
+Game ID: FIXTURE-GAME-1
+Buy In: 10.00€
+Hand ID: FIXTURE-HAND-1
+Date & Time: 2026-01-02 00:47:59 (UTC)
+Blinds: 60/120
+*** PLAYERS ***
+Seat 1: Villain1 (830) [BTN SB]
+Seat 3: Hero (670) [BB Hero]
+*** HOLE CARDS ***
+Villain1: [4h 4s]
+Hero: [6d As]
+*** PRE-FLOP ***
+00:47:59 - Villain1: Posts SB 60
+00:47:59 - Hero: Posts BB 120
+00:48:03 - Villain1: Raises to 830 and is all-in
+00:48:04 - Hero: Calls 550 and is all-in
+
+------------
+
+*** HEADER ***
+Site: Betclic.fr
+Game Mode: Spin
+Game Type: NL Texas Hold'em
+Game Name: Spin & Rush 10€
+Game ID: FIXTURE-GAME-2
+Buy In: 10.00€
+Hand ID: FIXTURE-HAND-2
+Date & Time: 2026-01-03 00:47:01 (UTC)
+Blinds: 50/100
+*** PLAYERS ***
+Seat 1: Villain1 (1220) [BTN]
+Seat 2: Villain2 (90) [SB]
+Seat 3: Hero (190) [BB Hero]
+*** HOLE CARDS ***
+Villain1: [Kc 4c]
+Villain2: [9s 4h]
+Hero: [8h As]
+*** PRE-FLOP ***
+00:47:01 - Villain2: Posts SB 50
+00:47:01 - Hero: Posts BB 100
+00:47:04 - Villain1: Raises to 1220 and is all-in
+00:47:06 - Villain2: Calls 40 and is all-in
+00:47:06 - Hero: Calls 90 and is all-in
+
+------------
+
+*** HEADER ***
+Site: Betclic.fr
+Game Mode: Tournament
+Game Type: NL Texas Hold'em
+Game Name: GOLDEN HOUR
+Game ID: FIXTURE-GAME-3
+Buy In: 10.00€
+Hand ID: FIXTURE-HAND-3
+Date & Time: 2026-01-04 00:30:44 (UTC)
+Ante: 3000
+Blinds: 15000/30000
+*** PLAYERS ***
+Seat 1: Hero (844055) [Hero]
+Seat 2: Villain1 (340589)
+Seat 3: Villain2 (316690)
+Seat 4: Villain3 (245914) [BTN]
+Seat 5: Villain4 (880964) [SB]
+Seat 6: Villain5 (171788) [BB]
+*** HOLE CARDS ***
+Hero: [7c 4d]
+Villain3: [8d 8s]
+Villain4: [Qs Qd]
+*** PRE-FLOP ***
+00:30:44 - Hero: Posts Ante 3000
+00:30:44 - Villain1: Posts Ante 3000
+00:30:44 - Villain2: Posts Ante 3000
+00:30:44 - Villain3: Posts Ante 3000
+00:30:44 - Villain4: Posts Ante 3000
+00:30:44 - Villain5: Posts Ante 3000
+00:30:44 - Villain4: Posts SB 15000
+00:30:44 - Villain5: Posts BB 30000
+00:30:46 - Villain5: Sits in
+00:30:48 - Hero: Folds
+00:30:51 - Villain1: Folds
+00:30:51 - Villain2: Folds
+00:30:57 - Villain3: Raises to 75000
+00:31:04 - Villain4: Raises to 273000
+00:31:04 - Villain5: Folds
+00:31:10 - Villain3: Calls 167914 and is all-in
+
+------------
+
+*** HEADER ***
+Site: Betclic.fr
+Game Mode: Tournament
+Game Type: NL Texas Hold'em
+Game Name: GOLDEN HOUR
+Game ID: FIXTURE-GAME-4
+Buy In: 10.00€
+Hand ID: FIXTURE-HAND-4
+Date & Time: 2026-01-05 00:31:57 (UTC)
+Ante: 3000
+Blinds: 15000/30000
+*** PLAYERS ***
+Seat 1: Hero (928055) [SB Hero]
+Seat 2: Villain1 (334589) [BB]
+Seat 3: Villain2 (310690)
+Seat 5: Villain3 (1105878)
+Seat 6: Villain4 (120788) [BTN]
+*** HOLE CARDS ***
+Hero: [Jd 2s]
+*** PRE-FLOP ***
+00:31:57 - Hero: Posts Ante 3000
+00:31:57 - Villain1: Posts Ante 3000
+00:31:57 - Villain2: Posts Ante 3000
+00:31:57 - Villain3: Posts Ante 3000
+00:31:57 - Villain4: Posts Ante 3000
+00:31:57 - Hero: Posts SB 15000
+00:31:57 - Villain1: Posts BB 30000
+00:32:02 - Villain2: Folds
+00:32:04 - Villain3: Folds
+00:32:04 - Villain4: Folds
+00:32:10 - Hero: Raises to 925055 and is all-in
+00:32:14 - Villain1: Folds
+
+------------
+
+*** HEADER ***
+Site: Betclic.fr
+Game Mode: Tournament
+Game Type: NL Texas Hold'em
+Game Name: Freezout Deepstack
+Game ID: FIXTURE-GAME-5
+Buy In: 10.00€
+Hand ID: FIXTURE-HAND-5
+Date & Time: 2026-01-06 20:03:06 (UTC)
+Ante: 50
+Blinds: 250/500
+*** PLAYERS ***
+Seat 1: Villain1 (63852)
+Seat 2: Villain2 (78519)
+Seat 3: Hero (5656) [Hero]
+Seat 4: Villain3 (28177)
+Seat 5: Villain4 (49285) [BTN]
+Seat 6: Villain5 (56450) [SB]
+Seat 7: Villain6 (42210) [BB]
+Seat 8: Villain7 (49950)
+*** HOLE CARDS ***
+Hero: [2s 3s]
+Villain6: [Ac 5c]
+Villain7: [Ad Js]
+*** PRE-FLOP ***
+20:03:06 - Villain1: Posts Ante 50
+20:03:06 - Villain2: Posts Ante 50
+20:03:06 - Hero: Posts Ante 50
+20:03:06 - Villain3: Posts Ante 50
+20:03:06 - Villain4: Posts Ante 50
+20:03:06 - Villain5: Posts Ante 50
+20:03:06 - Villain6: Posts Ante 50
+20:03:06 - Villain7: Posts Ante 50
+20:03:06 - Villain5: Posts SB 250
+20:03:06 - Villain6: Posts BB 500
+20:03:14 - Villain7: Raises to 1250
+20:03:16 - Villain1: Calls 1250
+20:03:16 - Villain2: Folds
+20:03:23 - Hero: Folds
+20:03:29 - Villain3: Calls 1250
+20:03:31 - Villain4: Calls 1250
+20:03:31 - Villain5: Folds
+20:03:40 - Villain6: Calls 750

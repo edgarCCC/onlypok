@@ -2,7 +2,7 @@
 // Les données du tracker, chargées une fois pour les quatre écrans : tournois, sessions de cash, dépôts et retraits, bankroll de départ.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createClient } from '@/lib/supabase/client'
-import { fromRow, toRow, type CashSession, type Played, type TournamentRow, type Transaction } from '@/lib/tracker/stats'
+import { fromRow, savePositionStats, toRow, type CashSession, type Played, type TournamentRow, type Transaction } from '@/lib/tracker/stats'
 import type { Tournament } from '@/lib/tracker/types'
 
 type Status = 'loading' | 'signed-out' | 'ready' | 'error'
@@ -95,6 +95,8 @@ export function TrackerProvider({ children }: { children: ReactNode }) {
       const { error } = await supabase.from('tournament_results').upsert(rows.slice(from, from + SAVE_BATCH), { onConflict: 'user_id,tournament_id' })
       if (error) { console.error('[tracker] import', error.message); return SAVE_ERROR }
     }
+    // Après les tournois (clé étrangère) ; n'échoue jamais, même si la table n'est pas encore créée
+    await savePositionStats(supabase, list, userId)
     try { setTournaments(await loadTournaments(userId)) } catch { return 'Les tournois sont enregistrés. Recharge la page pour les voir.' }
     return null
   }, [supabase, userId, loadTournaments])

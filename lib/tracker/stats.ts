@@ -1,6 +1,6 @@
 /* Tracker : tous les calculs affichés, sans React ni réseau. Chaque écran lit ses chiffres ici, donc ils concordent. */
 import { betclicFormat } from './betclic'
-import { cents, type Room, type Tournament, type TournamentFormat } from './types'
+import { cents, type Position, type Room, type TableSize, type Tournament, type TournamentFormat } from './types'
 import { winamaxFormat } from './winamax'
 
 /** Un tournoi tel qu'il est stocké (table tournament_results). */
@@ -110,6 +110,75 @@ export function toRow(tournament: Tournament, userId: string): TournamentRow & {
     type: tournament.type,
     speed: tournament.speed,
     hero_name: tournament.heroName,
+  }
+}
+
+/* ── Stats par position (table tracker_position_stats, sql/tracker-positions.sql) ── */
+
+export interface PositionStatsRow {
+  user_id: string
+  tournament_id: string
+  position: Position
+  table_size: TableSize
+  room: Room
+  format: TournamentFormat
+  played_on: string
+  hands: number
+  vpip: number
+  pfr: number
+  threebet_opp: number
+  threebet: number
+  steal_opp: number
+  steal: number
+}
+
+/** Les lignes par position d'un tournoi lu dans un fichier. Room, format et jour sont recopiés pour filtrer sans jointure. */
+export function toPositionRows(tournament: Tournament, userId: string): PositionStatsRow[] {
+  return tournament.positions.map((row) => ({
+    user_id: userId,
+    tournament_id: tournament.id,
+    position: row.position,
+    table_size: row.tableSize,
+    room: tournament.room,
+    format: tournament.format,
+    played_on: tournament.startedAt.toISOString().slice(0, 10),
+    hands: row.hands,
+    vpip: row.vpip,
+    pfr: row.pfr,
+    threebet_opp: row.threebetOpp,
+    threebet: row.threebet,
+    steal_opp: row.stealOpp,
+    steal: row.steal,
+  }))
+}
+
+/** Ce dont l'enregistrement a besoin d'un client Supabase : un upsert. */
+export interface PositionStore {
+  from: (table: 'tracker_position_stats') => {
+    upsert: (rows: PositionStatsRow[], options: { onConflict: string }) => PromiseLike<{ error: { code?: string; message: string } | null }>
+  }
+}
+
+const POSITION_BATCH = 500
+// PostgREST : table absente du cache de schéma ; Postgres : relation inexistante
+const MISSING_TABLE = new Set(['PGRST205', '42P01'])
+
+/** Enregistre les stats par position, après les tournois (la clé étrangère l'exige). Upsert sur la clé primaire : atomique par lot.
+    Ne fait jamais échouer l'import : tant que sql/tracker-positions.sql n'est pas passé, les positions sont ignorées et journalisées.
+    shortcut: une position qui disparaît d'un tournoi réimporté garde son ancienne ligne ; à revoir si les écrans le montrent. */
+export async function savePositionStats(store: PositionStore, tournaments: readonly Tournament[], userId: string): Promise<void> {
+  const updatedAt = new Date().toISOString()
+  try {
+    const rows = tournaments.flatMap((tournament) => toPositionRows(tournament, userId)).map((row) => ({ ...row, updated_at: updatedAt }))
+    for (let from = 0; from < rows.length; from += POSITION_BATCH) {
+      const { error } = await store.from('tracker_position_stats').upsert(rows.slice(from, from + POSITION_BATCH), { onConflict: 'user_id,tournament_id,position,table_size' })
+      if (!error) continue
+      if (error.code && MISSING_TABLE.has(error.code)) console.warn('[tracker] stats par position ignorées : table tracker_position_stats absente (sql/tracker-positions.sql)')
+      else console.error('[tracker] stats par position', error.message)
+      return
+    }
+  } catch (error) {
+    console.error('[tracker] stats par position', error instanceof Error ? error.message : error)
   }
 }
 
