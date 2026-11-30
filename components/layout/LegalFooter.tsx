@@ -29,6 +29,12 @@ export default function LegalFooter() {
           {label}
         </Link>
       ))}
+      {/* Mention officielle (ANJ) : « Jouer comporte des risques… appelez le 09 74 75 13 13 (appel non surtaxé) », adaptée au tutoiement. */}
+      <p style={{ flexBasis: '100%', margin: 0, textAlign: 'center', fontSize: 11.5, lineHeight: 1.5, color: 'var(--text-3)' }}>
+        Le poker comporte des risques&nbsp;: endettement, isolement, dépendance. Pour être aidé, appelle le{' '}
+        <a href="tel:+33974751313" style={{ color: 'inherit', whiteSpace: 'nowrap' }}>09 74 75 13 13</a>{' '}
+        (Joueurs Info Service, appel non surtaxé). Interdit aux mineurs.
+      </p>
     </footer>
   )
 }

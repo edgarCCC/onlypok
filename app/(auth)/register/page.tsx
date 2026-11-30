@@ -16,6 +16,8 @@ const Q_GOALS = [
   { key: 'fun', label: 'Prendre du plaisir', sub: 'Jouer mieux et apprécier le jeu' },
 ]
 
+const AGE_REQUIRED_MESSAGE = 'Coche la case « J’ai 18 ans ou plus » pour créer ton compte.'
+
 /* /register est prérendue : useSearchParams exige une frontière Suspense (doc Next 16,
    use-search-params). Le fallback est le même formulaire sans `next`, pour que
    le HTML initial soit le formulaire complet et non un écran vide. */
@@ -42,6 +44,8 @@ function RegisterForm({ next }: { next: string | null }) {
   const [error,    setError]    = useState('')
   const [loading,  setLoading]  = useState(false)
   const [emailSent, setEmailSent] = useState(false)
+  /* Jeu interdit aux mineurs (L16) : la case conditionne l'email comme Google. */
+  const [ageConfirmed, setAgeConfirmed] = useState(false)
 
   /* questionnaire */
   const [step,      setStep]      = useState<'form' | 'questionnaire'>('form')
@@ -53,6 +57,7 @@ function RegisterForm({ next }: { next: string | null }) {
   const [qSaving,   setQSaving]   = useState(false)
 
   const handleGoogle = async () => {
+    if (!ageConfirmed) { setError(AGE_REQUIRED_MESSAGE); return }
     setError('')
     const supabase = createClient()
     const { error } = await supabase.auth.signInWithOAuth({
@@ -64,13 +69,14 @@ function RegisterForm({ next }: { next: string | null }) {
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!ageConfirmed) { setError(AGE_REQUIRED_MESSAGE); return }
     setLoading(true)
     setError('')
     const supabase = createClient()
     const { data, error: signUpError } = await supabase.auth.signUp({
       email, password,
       options: {
-        data: { username, role: 'student' },
+        data: { username, role: 'student', age_confirmed: true },
         emailRedirectTo: `${window.location.origin}${withNext('/auth/callback', next)}`,
       },
     })
@@ -149,7 +155,13 @@ function RegisterForm({ next }: { next: string | null }) {
         <TextField label="Pseudo" value={username} onChange={setUsername} autoComplete="username" required />
         <TextField label="Adresse email" type="email" value={email} onChange={setEmail} placeholder="toi@exemple.com" autoComplete="email" required />
         <PasswordField label="Mot de passe" value={password} onChange={setPassword} autoComplete="new-password" minLength={6} help="6 caractères au moins." />
-        <FormError>{error}</FormError>
+        <label className="au-check">
+          <input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)}
+            aria-invalid={error === AGE_REQUIRED_MESSAGE || undefined}
+            aria-describedby={error === AGE_REQUIRED_MESSAGE ? 'register-error' : undefined} />
+          <span>J’ai 18 ans ou plus.</span>
+        </label>
+        <div id="register-error"><FormError>{error}</FormError></div>
         <button type="submit" className="ui-btn ui-btn-primary au-submit" disabled={loading} aria-busy={loading}>
           {loading && <span className="ui-spinner" aria-hidden="true" />}
           {loading ? 'Création…' : 'Créer mon compte'}

@@ -31,6 +31,7 @@ const NEXT_STEPS = [
 ]
 
 const TERMS_REQUIRED_MESSAGE = 'Coche la case des conditions coach pour continuer.'
+const AGE_REQUIRED_MESSAGE = 'Coche la case « J’ai 18 ans ou plus » pour continuer.'
 
 /* Seule voie de passage en coach : la route serveur vérifie l'acceptation,
    écrit le rôle, l'horodatage et remet onboarding_completed à false. Renvoie
@@ -62,6 +63,7 @@ export default function BecomeCoachPage() {
   const [phone,           setPhone]          = useState('')
   const [marketingOptOut, setMarketingOptOut] = useState(false)
   const [acceptTerms,     setAcceptTerms]    = useState(false)
+  const [ageConfirmed,    setAgeConfirmed]   = useState(false)
   const [error,           setError]          = useState('')
   const [loading,         setLoading]        = useState(false)
   /* Vrai pendant tout le parcours visiteur : signUp ouvre une session, et sans
@@ -78,6 +80,7 @@ export default function BecomeCoachPage() {
      route (qui recrée un profil élève minimal si l'upsert a échoué). */
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!ageConfirmed) { setError(AGE_REQUIRED_MESSAGE); return }
     if (!acceptTerms) { setError(TERMS_REQUIRED_MESSAGE); return }
     setLoading(true)
     setVisitorSubmitting(true)
@@ -94,7 +97,7 @@ export default function BecomeCoachPage() {
     const { data, error: signUpError } = await supabase.auth.signUp({
       email, password,
       options: {
-        data: { username: uname, role: 'student' },
+        data: { username: uname, role: 'student', age_confirmed: true },
         emailRedirectTo: `${window.location.origin}/auth/callback?next=/become-coach`,
       },
     })
@@ -228,12 +231,18 @@ export default function BecomeCoachPage() {
           </div>
         </div>
         {commissionNotice}
+        <label className="au-check">
+          <input type="checkbox" required checked={ageConfirmed} onChange={(event) => setAgeConfirmed(event.target.checked)}
+            aria-invalid={error === AGE_REQUIRED_MESSAGE || undefined}
+            aria-describedby={error === AGE_REQUIRED_MESSAGE ? 'become-coach-error' : undefined} />
+          <span>J’ai 18 ans ou plus.</span>
+        </label>
         {termsCheckbox}
         <label className="au-check">
           <input type="checkbox" checked={marketingOptOut} onChange={(event) => setMarketingOptOut(event.target.checked)} />
           <span>Je ne souhaite pas recevoir de communications commerciales ni de newsletters d’OnlyPok.</span>
         </label>
-        <FormError>{error}</FormError>
+        <div id="become-coach-error"><FormError>{error}</FormError></div>
         <button type="submit" className="ui-btn ui-btn-primary au-submit" disabled={loading} aria-busy={loading}>
           {loading && <span className="ui-spinner" aria-hidden="true" />}
           {loading ? 'Création…' : 'Créer mon espace coach'}

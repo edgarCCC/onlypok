@@ -49,7 +49,8 @@ export default function Footer({ year }: { year: number }) {
         <div className="lp-fnote">
           <p><Logo size="sm" label="OnlyPok" /></p>
           <p>Formations, coaching et outils d’entraînement au poker.</p>
-          <p>Le poker comporte des risques&nbsp;: endettement, isolement, dépendance. Réservé aux plus de 18 ans.</p>
+          {/* Même mention que LegalFooter (texte officiel ANJ adapté au tutoiement). */}
+          <p>Le poker comporte des risques&nbsp;: endettement, isolement, dépendance. Pour être aidé, appelle le <a href="tel:+33974751313" className="num">09&nbsp;74&nbsp;75&nbsp;13&nbsp;13</a> (Joueurs Info Service, appel non surtaxé). Interdit aux mineurs.</p>
           <p className="num">© {year} OnlyPok</p>
         </div>
       </div>
