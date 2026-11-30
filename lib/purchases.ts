@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { after } from 'next/server'
 import { splitPayment } from '@/lib/fees'
 import { sendPurchaseConfirmationEmail } from '@/lib/email'
+import { CGV_VERSION } from '@/lib/constants'
 
 type PurchaseError = { message: string; code?: string } | null
 
@@ -36,8 +37,36 @@ const toErr = (e: { message: string; code?: string } | null): PurchaseError =>
    (formation_id, user_id) — aucune régression si le code est déployé avant.
 
    inserted=true seulement pour l'appel qui a créé la ligne de ce paiement :
-   c'est lui, et lui seul, qui envoie l'email d'achat (E5, hors coaching). */
+   c'est lui, et lui seul, qui envoie l'email d'achat (E5, hors coaching).
+
+   L3 : l'accord aux CGV recueilli par Checkout est ensuite conservé sur la ligne. */
 export async function recordPurchaseFromSession(
+  admin: SupabaseClient,
+  session: Stripe.Checkout.Session,
+): Promise<{ error: PurchaseError; inserted?: boolean }> {
+  const result = await recordPurchaseRow(admin, session)
+  if (!result.error) await recordTermsConsent(admin, session)
+  return result
+}
+
+/* L3 — accord aux CGV (case Stripe consent_collection) : date et version, une
+   seule fois par paiement. Jamais bloquant pour l'achat : un échec est journalisé.
+   Avant sql/purchase-consent.sql, colonnes absentes : repli journalisé, rien d'écrit.
+   La date est celle du premier enregistrement (Stripe ne date pas l'accord). */
+async function recordTermsConsent(admin: SupabaseClient, session: Stripe.Checkout.Session): Promise<void> {
+  if (session.consent?.terms_of_service !== 'accepted') return
+  const { error } = await admin.from('formation_purchases')
+    .update({ terms_accepted_at: new Date().toISOString(), terms_version: session.metadata?.cgv_version || CGV_VERSION })
+    .eq('stripe_session_id', session.id).is('terms_accepted_at', null)
+  if (!error) return
+  if ((error.code === '42703' || error.code === 'PGRST204') && (error.message ?? '').includes('terms_')) {
+    console.error('[purchases] terms_accepted_at absente (sql/purchase-consent.sql à exécuter) : accord aux CGV non conservé', { session: session.id })
+    return
+  }
+  console.error('[purchases] accord aux CGV non enregistré', { session: session.id, erreur: error.message })
+}
+
+async function recordPurchaseRow(
   admin: SupabaseClient,
   session: Stripe.Checkout.Session,
 ): Promise<{ error: PurchaseError; inserted?: boolean }> {

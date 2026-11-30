@@ -6,6 +6,8 @@ import { int, object, optional, readJsonBody, string, uuid } from '@/lib/validat
 import { resolveAppOrigin } from '@/lib/app-origin'
 import { chargeCents } from '@/lib/fees'
 import { hasActivePurchase } from '@/lib/purchases'
+import { CGV_VERSION } from '@/lib/constants'
+import { checkoutConsentParams } from './consent'
 
 /* Q11 — schéma du corps : UUID de formation, index de pack entier borné (l'index
    réel est ensuite contrôlé contre formation.coaching_packs → 400), créneau typé
@@ -138,7 +140,9 @@ export async function POST(req: NextRequest) {
         content_type: formation.content_type,
         pack_index:   pack_index != null ? String(pack_index) : '',
         scheduled_at: scheduledAtIso,
+        cgv_version:  CGV_VERSION, // version acceptée, conservée avec l'achat (lib/purchases.ts)
       },
+      ...checkoutConsentParams(formation.content_type, origin),
       success_url: successUrl,
       cancel_url:  `${origin}/formations/${formation_id}`,
     })

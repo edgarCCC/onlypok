@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { COACHING_FEE_PCT, CONTACT_EMAIL } from '@/lib/constants'
+import { CGV_VERSION, COACHING_FEE_PCT, CONTACT_EMAIL } from '@/lib/constants'
 import { PACK_VALIDITY_MONTHS } from '@/lib/packs'
 import { CANCEL_FREE_HOURS } from '@/lib/requests/cancel'
 import { REQUEST_TTL_HOURS } from '@/lib/requests/expiry'
@@ -28,7 +28,7 @@ export default function CgvPage() {
   return (
     <article>
       <h1>Conditions générales de vente</h1>
-      <p className="legal-updated">Dernière mise à jour : 30 novembre 2026</p>
+      <p className="legal-updated">Version {CGV_VERSION} · Dernière mise à jour : 30 novembre 2026</p>
 
       <h2>1. Objet</h2>
       <p>

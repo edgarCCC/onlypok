@@ -19,3 +19,7 @@ export const PAYOUT_CONTENT_HOLD_DAYS = 14
 
 /* Version des conditions coach (/legal/conditions-coach). À incrémenter à chaque modification du texte. */
 export const COACH_TERMS_VERSION = '0.1-brouillon'
+
+/* Version des CGV (/legal/cgv), acceptée au paiement Stripe et conservée avec l'achat
+   (formation_purchases.terms_version). À incrémenter à chaque modification du texte. */
+export const CGV_VERSION = '0.1-brouillon'
