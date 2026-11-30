@@ -9,6 +9,7 @@ import Image from 'next/image'
 import NetflixRow from '@/components/marketplace/NetflixRow'
 import VideoStudio from '@/components/marketplace/VideoStudio'
 import CoachDirectory from '@/components/marketplace/CoachDirectory'
+import MarketplaceEmpty, { FEW_ITEMS } from '@/components/marketplace/MarketplaceEmpty'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
@@ -55,17 +56,17 @@ function TabHero({ tab, accentColor, count }: {
     formations: {
       eyebrow: 'Catalogue',
       title: <>Deviens le joueur que personne ne veut <span style={{ color: accentColor }}>affronter</span></>,
-      sub: `${count} formation${count > 1 ? 's' : ''} structurée${count > 1 ? 's' : ''} par des pros aux résultats vérifiés`,
+      sub: count ? `${count} formation${count > 1 ? 's' : ''} structurée${count > 1 ? 's' : ''} par des pros aux résultats vérifiés` : 'Des formations structurées par des pros aux résultats vérifiés',
     },
     videos: {
       eyebrow: 'Vidéothèque',
       title: <>Entre dans la tête <span style={{ color: accentColor }}>des pros</span></>,
-      sub: `${count} vidéo${count > 1 ? 's' : ''} — replays, analyses de mains et concepts clés en format court`,
+      sub: count ? `${count} vidéo${count > 1 ? 's' : ''} — replays, analyses de mains et concepts clés en format court` : 'Replays, analyses de mains et concepts clés en format court',
     },
     coaching: {
       eyebrow: 'Coaching privé',
       title: <>Rentre dans le cercle des <span style={{ color: accentColor }}>joueurs gagnants</span></>,
-      sub: `${count} coach${count > 1 ? 's' : ''} disponible${count > 1 ? 's' : ''} — réserve ta session en trois clics`,
+      sub: count ? `${count} coach${count > 1 ? 's' : ''} disponible${count > 1 ? 's' : ''} — réserve ta session en trois clics` : 'Réserve ta session en trois clics avec un coach aux résultats vérifiés',
     },
   }[tab]
 
@@ -223,14 +224,11 @@ export default function FormationsPageClient({
   const hasContentFilters = Boolean(filters.variant || filters.price || filters.duration || filters.level)
 
   /* Libellé de la pilule compacte : résumé des filtres actifs, sinon l'onglet */
-  const pillLabel = (() => {
-    const parts = (tab === 'coaching'
-      ? [filters.q, filters.variant, filters.budget]
-      : [filters.variant, filters.price, filters.level, filters.duration]
-    ).filter(Boolean)
-    if (parts.length) return parts.join(' · ')
-    return tab === 'coaching' ? 'Coachs' : tab === 'videos' ? 'Vidéos' : 'Formations'
-  })()
+  const filterSummary = (tab === 'coaching'
+    ? [filters.q?.trim(), filters.variant, filters.budget]
+    : [filters.variant, filters.price, filters.level, filters.duration]
+  ).filter(Boolean).join(' · ')
+  const pillLabel = filterSummary || (tab === 'coaching' ? 'Coachs' : tab === 'videos' ? 'Vidéos' : 'Formations')
 
   return (
     <div className="sform-root" style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--text)', overflowX: 'hidden' }}>
@@ -538,38 +536,33 @@ export default function FormationsPageClient({
             searchQuery={filters.q ?? ''}
             headerVariant={filters.variant ?? ''}
             headerBudget={filters.budget ?? ''}
+            role={userRole}
+            filterSummary={filterSummary}
+            onClearFilters={() => setFilters({})}
           />
         ) : filtered.length === 0 ? (
-          <div style={{
-            textAlign: 'center', padding: '90px 24px', maxWidth: 560, margin: '0 auto',
-            background: 'color-mix(in srgb, var(--overlay) 3%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', borderRadius: 20,
-          }}>
-            <p style={{ color: CREAM, fontSize: 15, fontWeight: 600, marginBottom: 6 }}>
-              {tab === 'videos' ? 'Aucune vidéo disponible' : 'Aucune formation disponible'}
-            </p>
-            <p style={{ color: 'var(--text-2)', fontSize: 13, margin: 0 }}>
-              {hasContentFilters ? 'Essaie de modifier tes filtres' : 'Reviens bientôt, le catalogue s’agrandit chaque semaine'}
-            </p>
-            {hasContentFilters && (
-              <button
-                onClick={() => setFilters({})}
-                style={{
-                  marginTop: 20, padding: '9px 20px', borderRadius: 10, cursor: 'pointer',
-                  background: `color-mix(in srgb, ${accentColor} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${accentColor} 19%, transparent)`,
-                  color: CREAM, fontSize: 12, fontWeight: 600, transition: 'all 0.15s',
-                }}
-                onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = `color-mix(in srgb, ${accentColor} 14%, transparent)` }}
-                onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = `color-mix(in srgb, ${accentColor} 8%, transparent)` }}>
-                Réinitialiser les filtres
-              </button>
-            )}
-          </div>
+          <MarketplaceEmpty
+            kind={tab}
+            role={userRole}
+            filterLabel={hasContentFilters ? filterSummary : undefined}
+            onClearFilters={() => setFilters({})}
+          />
+        ) : filtered.length < FEW_ITEMS ? (
+          /* Peu de contenus : une seule rangée, sans rangées thématiques qui répéteraient les mêmes cartes */
+          <NetflixRow
+            title={hasContentFilters ? 'Résultats' : 'Au catalogue'}
+            subtitle={hasContentFilters ? filterSummary : 'Tout ce qui est publié pour l’instant'}
+            formations={filtered}
+            accentColor={accentColor}
+            onPlayVideo={setPlayingVideo}
+            eligibleCoachIds={eligibleCoachIds}
+          />
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 52 }}>
             {filtered.slice(0, 10).length > 0 && (
               <NetflixRow
-                title={tab === 'videos' ? 'Top vidéos' : 'Top formations'}
-                subtitle="Les plus populaires du moment"
+                title="Nouveautés"
+                subtitle={tab === 'videos' ? 'Les dernières vidéos publiées' : 'Les dernières formations publiées'}
                 formations={filtered.slice(0, 10)}
                 accentColor={accentColor}
                 onPlayVideo={setPlayingVideo}

@@ -1,10 +1,10 @@
 'use client'
 import { useState, useMemo } from 'react'
-import { Search } from 'lucide-react'
 import CoachCard from './CoachCard'
 import CoachRow from './CoachRow'
 import CoachSlidePanel from './CoachSlidePanel'
-import { CREAM, MUTED, SILVER, DIM, CARD, VARIANTS_LIST } from './coachTheme'
+import { SILVER, VARIANTS_LIST } from './coachTheme'
+import MarketplaceEmpty, { type MarketplaceRole } from './MarketplaceEmpty'
 import { coachingPrice } from '@/lib/fees'
 
 /* Budgets du header marketplace (onglet Coachs) → bornes de tarif horaire */
@@ -15,6 +15,8 @@ const HEADER_BUDGET_RANGES: Record<string, [number, number]> = {
 }
 
 const TAB_ACCENT = 'var(--brand)' // couleur de l'onglet Coachs
+/** Seuil des rangées thématiques, aligné sur SHOWCASE_MIN_COACHES de la landing (lib/showcase.ts). */
+const FEW_COACHES = 4
 
 /* Rangée curée : { titre, sous-titre, coachs, accent } — filtrée si non vide */
 type Row = { key: string; title: string; subtitle: string; coaches: any[]; accent: string }
@@ -25,11 +27,18 @@ export default function CoachDirectory({
   searchQuery = '',
   headerVariant = '',
   headerBudget = '',
+  role = null,
+  filterSummary = '',
+  onClearFilters,
 }: {
   coaches: any[]
   searchQuery?: string
   headerVariant?: string
   headerBudget?: string
+  role?: MarketplaceRole
+  /** Résumé lisible des filtres du header, pour « Aucun résultat pour … ». */
+  filterSummary?: string
+  onClearFilters?: () => void
 }) {
   const [activeCoach, setActiveCoach] = useState<any | null>(null)
 
@@ -54,6 +63,11 @@ export default function CoachDirectory({
   /* Rangées curées, construites depuis les données disponibles */
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = []
+
+    // Peu de coachs : une seule rangée, les rangées thématiques répéteraient les mêmes cartes
+    if (coaches.length > 0 && coaches.length < FEW_COACHES) {
+      return [{ key: 'all', title: 'Coachs disponibles', subtitle: 'Tous les coachs en ligne pour l’instant', coaches, accent: TAB_ACCENT }]
+    }
 
     // 1. Les mieux notés
     const rated = coaches
@@ -87,24 +101,13 @@ export default function CoachDirectory({
     return out
   }, [coaches])
 
-  const EmptyState = (
-    <div style={{
-      textAlign: 'center', padding: '100px 0',
-      background: CARD, border: `1px solid ${DIM}`, borderRadius: 20,
-    }}>
-      <div style={{ fontSize: 40, marginBottom: 16, opacity: 0.2, display: 'flex', justifyContent: 'center' }}>
-        <Search size={40} color={CREAM} />
-      </div>
-      <p style={{ color: CREAM, fontSize: 15, fontWeight: 600, marginBottom: 6 }}>Aucun coach trouvé</p>
-      <p style={{ color: MUTED, fontSize: 13 }}>Essaie de modifier ta recherche en haut de page</p>
-    </div>
-  )
-
   return (
     <div>
       {hasHeaderFilters ? (
         /* Recherche active → grille de résultats */
-        filtered.length === 0 ? EmptyState : (
+        filtered.length === 0 ? (
+          <MarketplaceEmpty kind="coaching" role={role} filterLabel={filterSummary || 'ta recherche'} onClearFilters={onClearFilters} />
+        ) : (
           <div>
             <div style={{ fontSize: 11, color: SILVER, marginBottom: 14 }}>
               {filtered.length} résultat{filtered.length > 1 ? 's' : ''}
@@ -120,7 +123,7 @@ export default function CoachDirectory({
         )
       ) : (
         /* Vue par défaut → rangées curées façon Netflix */
-        rows.length === 0 ? EmptyState : (
+        rows.length === 0 ? <MarketplaceEmpty kind="coaching" role={role} /> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 52 }}>
             {rows.map(row => (
               <CoachRow

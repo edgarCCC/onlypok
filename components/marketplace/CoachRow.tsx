@@ -31,7 +31,7 @@ export default function CoachRow({ title, subtitle, coaches, accentColor, onOpen
             <p style={{ fontSize: 13, color: SILVER }}>{subtitle}</p>
           </div>
         </div>
-        {coaches.length > 1 && (
+        {coaches.length > 2 && (
           <span
             onClick={() => setShowAll(v => !v)}
             style={{ fontSize: 13, fontWeight: 600, color: SILVER, cursor: 'pointer', transition: 'color 0.15s', whiteSpace: 'nowrap' }}

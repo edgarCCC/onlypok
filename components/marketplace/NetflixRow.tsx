@@ -27,13 +27,14 @@ export default function NetflixRow({ title, subtitle, formations, accentColor, i
             <p style={{ fontSize: 13, color: SILVER }}>{subtitle}</p>
           </div>
         </div>
-        <span
+        {/* Une ou deux cartes tiennent sans défiler : pas de « Voir tout » qui ne montrerait rien de plus */}
+        {formations.length > 2 && <span
           onClick={() => setShowAll(v => !v)}
           style={{ fontSize: 13, fontWeight: 600, color: SILVER, cursor: 'pointer', transition: 'color 0.15s', whiteSpace: 'nowrap' }}
           onMouseEnter={e => { (e.currentTarget as HTMLSpanElement).style.color = CREAM }}
           onMouseLeave={e => { (e.currentTarget as HTMLSpanElement).style.color = SILVER }}>
           {showAll ? '← Réduire' : 'Voir tout →'}
-        </span>
+        </span>}
       </div>
       {showAll ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gridAutoRows: '346px', gap: 28, paddingTop: 12 }}>
