@@ -1,0 +1,158 @@
+/* Betclic : un seul export, main par main, séparées par une ligne de tirets. Il n'y a pas de résumé de tournoi :
+   le classement et le gain se lisent dans la main où le héros est éliminé, les primes au fil des mains. */
+import {
+  aggregatePreflop, cents, normalizeNewlines, readPreflop,
+  type PreflopAction, type PreflopStats, type Tournament, type TournamentFormat,
+} from './types'
+
+export interface BetclicHand extends PreflopStats {
+  gameId: string
+  gameName: string
+  mode: 'spin' | 'tournament'
+  tournamentType: string
+  buyIn: number
+  prizePool: number
+  playedAt: Date
+  seats: number
+  heroName: string
+  placement: number | null
+  prizeWon: number
+  bountiesWon: number
+}
+
+export const isBetclicFile = (text: string): boolean => text.includes('Site: Betclic.fr')
+
+const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+/** Le contenu d'une section « *** NOM *** », jusqu'à la section suivante. */
+function section(block: string, name: string): string {
+  const start = block.indexOf(`*** ${name} ***`)
+  if (start === -1) return ''
+  const from = start + name.length + 8
+  const next = block.indexOf('\n*** ', from)
+  return next === -1 ? block.slice(from) : block.slice(from, next)
+}
+
+const headerField = (header: string, label: string): string => header.match(new RegExp(`^${escapeRegExp(label)}:\\s*(.+)$`, 'm'))?.[1].trim() ?? ''
+
+/** Sièges : « Seat 1: Nom (740) [BB Hero] » en Spin, « Seat 5: Nom (159747, €6.00 bounty) [SB Hero] » en tournoi, parfois sans crochets. */
+function readSeats(players: string): { seats: number; heroName: string } {
+  let seats = 0
+  let heroName = ''
+  for (const seat of players.matchAll(/^Seat \d+:\s*(.+?)\s*\([^)]*\)(?:\s*\[([^\]]+)\])?\s*$/gm)) {
+    seats++
+    if (seat[2]?.split(/\s+/).includes('Hero')) heroName = seat[1].trim()
+  }
+  return { seats, heroName }
+}
+
+/** Actions avant le flop : « 11:39:15 - Nom: Raises to 240 ». Les blinds postées ne comptent pas. */
+function preflopActions(preflop: string, heroName: string): PreflopAction[] {
+  const actions: PreflopAction[] = []
+  for (const line of preflop.split('\n')) {
+    const action = line.match(/^\d{2}:\d{2}:\d{2} - (.+?): (\w+)/)
+    if (!action) continue
+    const hero = action[1].trim() === heroName
+    const verb = action[2].toLowerCase()
+    if (verb === 'raises' || verb === 'bets') actions.push({ hero, kind: 'raise' })
+    else if (verb === 'calls') actions.push({ hero, kind: 'call' })
+    else if (verb === 'folds') actions.push({ hero, kind: 'fold' })
+    else if (verb === 'checks') actions.push({ hero, kind: 'check' })
+  }
+  return actions
+}
+
+function parseHand(block: string): BetclicHand | null {
+  const header = section(block, 'HEADER')
+  const modeRaw = headerField(header, 'Game Mode')
+  // Seuls les Spin et les tournois sont suivis : le cash a son propre journal
+  if (modeRaw !== 'Spin' && modeRaw !== 'Tournament') return null
+  const mode = modeRaw === 'Spin' ? 'spin' : 'tournament'
+  const gameId = headerField(header, 'Game ID')
+  const playedAt = new Date(`${headerField(header, 'Date & Time').slice(0, 19).replace(' ', 'T')}Z`)
+  if (!gameId || Number.isNaN(playedAt.getTime())) return null
+
+  const { seats, heroName } = readSeats(section(block, 'PLAYERS'))
+  const summary = section(block, 'SUMMARY')
+  let placement: number | null = null
+  let prizeWon = 0
+  let bountiesWon = 0
+  if (heroName) {
+    const hero = escapeRegExp(heroName)
+    const finish = summary.match(new RegExp(`^${hero} finished (\\d+)(?:st|nd|rd|th)(?: and wins ([\\d.]+) ?(?:EUR|€))?`, 'm'))
+    if (finish) {
+      placement = parseInt(finish[1], 10)
+      prizeWon = finish[2] ? parseFloat(finish[2]) : 0
+    }
+    // Une prime peut être partagée : « A wins €3.75 and Héros wins €3.75 for eliminating B ». Le héros est en tête ou après « and ».
+    const share = new RegExp(`(?:^| and )${hero} wins €([\\d.]+)(?: and |$)`)
+    for (const line of summary.split('\n')) {
+      if (!line.includes(' for eliminating ')) continue
+      const won = line.slice(0, line.indexOf(' for eliminating ')).match(share)
+      if (won) bountiesWon += parseFloat(won[1])
+    }
+  }
+
+  return {
+    gameId, mode, playedAt, seats, heroName, placement, prizeWon,
+    gameName: headerField(header, 'Game Name') || (mode === 'spin' ? 'Spin & Rush' : 'Tournoi Betclic'),
+    tournamentType: headerField(header, 'Tournament Type'),
+    buyIn: parseFloat(headerField(header, 'Buy In')) || 0,
+    prizePool: parseFloat(headerField(header, 'Prize pool')) || 0,
+    bountiesWon: cents(bountiesWon),
+    ...readPreflop(preflopActions(section(block, 'PRE-FLOP'), heroName)),
+  }
+}
+
+export function parseBetclicHands(text: string): BetclicHand[] {
+  return normalizeNewlines(text).split(/^-{6,}$/m).map(parseHand).filter((hand): hand is BetclicHand => hand !== null)
+}
+
+export function betclicFormat(name: string, mode: 'spin' | 'tournament', tournamentType: string): TournamentFormat {
+  if (mode === 'spin') return 'spin_rush'
+  const type = tournamentType.toUpperCase()
+  const upper = name.toUpperCase()
+  if (type.includes('MKO') || type.includes('MYSTERY') || upper.includes('MYSTERY')) return 'mystery_ko'
+  if (type.includes('KO') || type.includes('BOUNTY')) return 'ko'
+  if (/\b(?:PKO|KO)\b/.test(upper) || upper.includes('BOUNTY') || upper.includes('PROGRESSIF')) return 'ko'
+  return 'classic'
+}
+
+/** Regroupe toutes les mains par partie, même réparties sur plusieurs fichiers : un tournoi passe souvent minuit. */
+export function buildBetclicTournaments(hands: readonly BetclicHand[]): Tournament[] {
+  const games = new Map<string, BetclicHand[]>()
+  for (const hand of hands) games.set(hand.gameId, [...(games.get(hand.gameId) ?? []), hand])
+
+  const tournaments: Tournament[] = []
+  for (const [id, unsorted] of games) {
+    const played = [...unsorted].sort((a, b) => a.playedAt.getTime() - b.playedAt.getTime())
+    const first = played[0]
+    const last = played[played.length - 1]
+    // Le résultat est dans la dernière main qui donne un classement au héros
+    const result = [...played].reverse().find((hand) => hand.placement !== null)
+    const prizeWon = result?.prizeWon ?? 0
+    const bountiesWon = cents(played.reduce((total, hand) => total + hand.bountiesWon, 0))
+    const spin = first.mode === 'spin'
+    tournaments.push({
+      room: 'betclic', id,
+      name: first.gameName,
+      startedAt: first.playedAt,
+      // Betclic répète le même buy-in dans chaque main et ne détaille ni le rake ni la part de primes
+      buyIn: { prize: first.buyIn, bounty: 0, rake: 0, total: first.buyIn },
+      placement: result?.placement ?? null,
+      // La taille du field n'est connue qu'en Spin : c'est le nombre de sièges
+      fieldSize: spin ? Math.max(...played.map((hand) => hand.seats), 2) : null,
+      prizePool: first.prizePool,
+      prizeWon, bountiesWon,
+      netProfit: cents(prizeWon + bountiesWon - first.buyIn),
+      durationSecs: Math.max(0, Math.round((last.playedAt.getTime() - first.playedAt.getTime()) / 1000)),
+      format: betclicFormat(first.gameName, first.mode, first.tournamentType),
+      speed: spin ? 'hyper' : /TURBO|HYPER/i.test(first.gameName) ? 'turbo' : 'normal',
+      type: spin ? 'Spin & Rush' : first.tournamentType || 'tournament',
+      heroName: played.find((hand) => hand.heroName)?.heroName ?? '',
+      hands: played.length,
+      ...aggregatePreflop(played),
+    })
+  }
+  return tournaments.sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+}
