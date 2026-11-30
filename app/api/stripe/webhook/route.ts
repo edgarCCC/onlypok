@@ -25,6 +25,11 @@ export async function POST(req: NextRequest) {
 
   if (event.type === 'checkout.session.completed') {
     const session     = event.data.object as Stripe.Checkout.Session
+    /* Capture immédiate : rien à créer tant que l'argent n'est pas encaissé. */
+    if (session.payment_status !== 'paid') {
+      console.error('[stripe/webhook] session complétée mais non payée, ignorée', { session: session.id, payment_status: session.payment_status })
+      return NextResponse.json({ received: true })
+    }
     const meta        = session.metadata ?? {}
     const formationId = meta.formation_id
     const userId      = meta.user_id
@@ -55,7 +60,7 @@ export async function POST(req: NextRequest) {
     /* Pour les coachings : bookings + notifications via la lib partagée
        (même chemin que verify-session — idempotence incluse) */
     if (contentType === 'coaching' && coachId) {
-      const { error: bookingError } = await ensureCoachingBookings(supabase, stripe, session)
+      const { error: bookingError } = await ensureCoachingBookings(supabase, session)
       if (bookingError) {
         /* Un élève a payé mais sa session n'existe pas : 500 pour que Stripe
            retente (l'idempotence de la lib reprendra où on s'est arrêté). */

@@ -114,8 +114,8 @@ export async function POST(req: NextRequest) {
     const session = await stripe.checkout.sessions.create({
       mode: 'payment',
       payment_method_types: ['card'],
-      /* For coaching: manual capture — funds held until coach accepts */
-      ...(isCoaching ? { payment_intent_data: { capture_method: 'manual' } } : {}),
+      /* Capture immédiate pour tout, coaching compris (décision X6) : un refus
+         du coach rembourse la séance (lib/bookings.ts). */
       line_items: [
         {
           price_data: {

@@ -48,9 +48,8 @@ async function handleVerifySession(req: NextRequest) {
   }
 
 
-  // For coaching (manual capture): payment_status stays 'unpaid' until capture — check session.status instead
-  const isAuthorized = session.payment_status === 'paid' || session.status === 'complete'
-  if (!isAuthorized) {
+  // Capture immédiate (coaching compris) : seule une session payée crée achat et réservation.
+  if (session.payment_status !== 'paid') {
     console.error('[verify-session] not paid', {
       session_id,
       payment_status: session.payment_status,
@@ -104,7 +103,7 @@ async function handleVerifySession(req: NextRequest) {
     }
 
     const { error: bookingError, firstStatus, alreadyComplete } =
-      await ensureCoachingBookings(adminSupabase, stripe, session)
+      await ensureCoachingBookings(adminSupabase, session)
 
     if (bookingError) {
       console.error('[verify-session] booking FAILED', { error: bookingError.message, code: bookingError.code })

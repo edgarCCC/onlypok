@@ -18,39 +18,58 @@ export async function POST(req: NextRequest) {
   if (!body.ok) return body.response
   const { booking_id } = body.data
 
+  // declined_by_coach accepté : un nouvel essai après un échec Stripe relance le
+  // remboursement (sans danger : contrôle des refunds + clé decline-<id>).
   const { data: booking } = await supabase
     .from('bookings')
     .select('id, coach_id, student_id, stripe_payment_intent_id, status, formation_id')
     .eq('id', booking_id)
     .eq('coach_id', user.id)
-    .eq('status', 'pending_coach_approval')
+    .in('status', ['pending_coach_approval', 'declined_by_coach'])
     .single()
 
   if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
 
   const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-04-22.dahlia' })
   const admin  = createAdminSupabaseClient()
+
+  /* Réserver la séance AVANT de rembourser : une acceptation concurrente ne
+     peut plus la confirmer, et un double clic ne rembourse pas deux fois.
+     Écriture service-role (propriété vérifiée ci-dessus ; RLS). */
+  let reservedNow = false
+  if (booking.status === 'pending_coach_approval') {
+    const { data: reserved, error } = await admin
+      .from('bookings')
+      .update({ status: 'declined_by_coach' })
+      .eq('id', booking_id)
+      .eq('coach_id', user.id)
+      .eq('status', 'pending_coach_approval')
+      .select('id')
+    if (error) {
+      console.error('[bookings/decline] réservation du refus impossible', { booking_id, error: error.message })
+      return NextResponse.json({ error: 'Refus non enregistré, réessaie.' }, { status: 500 })
+    }
+    // Requête concurrente (acceptation ou double clic) : déjà traitée.
+    if (!reserved?.length) return NextResponse.json({ success: true, already: true })
+    reservedNow = true
+  }
+
   const payment = await releaseDeclinedBookingPayment(admin, stripe, booking)
   if (!payment.ok) {
-    console.error('[bookings/decline]', payment.error)
+    console.error('[bookings/decline]', { booking_id, error: payment.error })
+    // Repasse en attente pour que le coach puisse réessayer depuis son agenda.
+    if (reservedNow) {
+      const { error } = await admin.from('bookings').update({ status: 'pending_coach_approval' })
+        .eq('id', booking_id).eq('status', 'declined_by_coach')
+      if (error) console.error('[RECONCILE] refus enregistré mais remboursement échoué', { booking_id, error: error.message })
+    }
     return NextResponse.json({ error: 'Le remboursement a échoué, réessaie ou contacte le support.' }, { status: 500 })
   }
 
-  // Écriture service-role (propriété + statut vérifiés ci-dessus ; aucune écriture client sur bookings — RLS)
-  const { data: updated, error } = await admin
-    .from('bookings')
-    .update({ status: 'declined_by_coach' })
-    .eq('id', booking_id)
-    .eq('status', 'pending_coach_approval')
-    .select('id')
-
-  if (error) {
-    // Stripe a déjà libéré/remboursé : la réservation doit être corrigée à la main.
-    console.error('[RECONCILE] paiement libéré mais statut non mis à jour', { booking_id, mode: payment.mode, error: error.message })
-    return NextResponse.json({ error: 'Le refus a été enregistré côté paiement mais pas sur la réservation. Réessaie.' }, { status: 500 })
+  // Notifier une seule fois : appel qui a refusé, ou nouvel essai qui vient de rembourser.
+  if (!reservedNow && (payment.mode !== 'refunded' || payment.already)) {
+    return NextResponse.json({ success: true, already: true })
   }
-  // Requête concurrente (double clic) : déjà traitée, pas de seconde notification
-  if (!updated?.length) return NextResponse.json({ success: true, already: true })
 
   const { data: formation } = await supabase
     .from('formations').select('title').eq('id', booking.formation_id).single()
@@ -63,12 +82,10 @@ export async function POST(req: NextRequest) {
     user_id: booking.student_id,
     type:    'booking_declined',
     title:   'Coaching refusé',
-    body:    payment.mode === 'cancelled' && payment.voidedSiblingIds.length
-      ? `Ton coaching "${formation?.title ?? 'coaching'}" a été refusé : le pack entier est annulé, aucun montant ne sera débité.`
-      : payment.mode === 'refunded'
-        ? `Ta session "${formation?.title ?? 'coaching'}" a été refusée. Cette session t’est remboursée sous 5-10 jours ouvrés.`
-        : `Ta demande de coaching "${formation?.title ?? 'coaching'}" a été refusée. Aucun montant ne sera débité.`,
-    data:    { booking_id, voided_booking_ids: payment.voidedSiblingIds },
+    body:    payment.mode === 'refunded'
+      ? `Ta session "${formation?.title ?? 'coaching'}" a été refusée. Cette session t’est remboursée sous 5-10 jours ouvrés.`
+      : `Ta demande de coaching "${formation?.title ?? 'coaching'}" a été refusée.`,
+    data:    { booking_id },
   })
 
   sendStudentBookingDeclinedEmail({

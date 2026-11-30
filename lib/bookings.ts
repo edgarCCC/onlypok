@@ -61,18 +61,20 @@ export type EnsureBookingsResult = {
    Source de vérité UNIQUE, appelée par le webhook ET par verify-session : les
    deux chemins restent synchrones par construction (idempotence incluse).
 
+   Le paiement est capturé dès le checkout (décision X6) : rien n'est encaissé
+   ici, un refus du coach rembourse (releaseDeclinedBookingPayment).
+
    Statut de la 1re session selon le contexte :
    - créneau choisi au checkout + coach en résa instantanée ('auto')
-       → 'scheduled' direct : capture du paiement + lien visio + notifs
+       → 'scheduled' direct : lien visio + notifs
    - créneau choisi + coach sur dossier ('manual')
        → 'pending_coach_approval' : le créneau est déjà proposé, le coach
-         accepte (capture) ou refuse — l'élève n'a PAS à re-proposer
+         accepte ou refuse (remboursement) — l'élève n'a PAS à re-proposer
    - pas de créneau (ou créneau pris entre-temps)
        → 'paid_pending_schedule' : l'élève choisit plus tard
    Les sessions 2..n d'un pack sont toujours 'paid_pending_schedule'. ────────── */
 export async function ensureCoachingBookings(
   admin: SupabaseClient,
-  stripe: Stripe,
   session: Stripe.Checkout.Session,
 ): Promise<EnsureBookingsResult> {
   const meta        = session.metadata ?? {}
@@ -138,7 +140,64 @@ export async function ensureCoachingBookings(
 
   const pricePaid = session.amount_total != null ? session.amount_total / 100 : null
 
-  let anchorId: string | null = null
+  /* Dès que la 1re séance est insérée (avant les séances suivantes du pack) :
+     lien visio en résa instantanée, puis notifications + emails. Seul l'appel
+     qui a inséré la 1re séance passe ici : webhook et verify-session
+     simultanés ne notifient pas deux fois, et un échec sur une séance
+     suivante ne fait perdre ni la notification ni le meeting_url. */
+  const onFirstBookingCreated = async (anchorId: string): Promise<void> => {
+    /* Résa instantanée : lien visio, comme le ferait l'acceptation du coach. */
+    let finalMeetingUrl: string | null = null
+    if (firstStatus === 'scheduled') {
+      finalMeetingUrl = await createMeetingRoom(anchorId, firstScheduledAt)
+      await admin.from('bookings').update({ meeting_url: finalMeetingUrl }).eq('id', anchorId)
+    }
+
+    const { data: student } = await admin.from('profiles').select('username').eq('id', userId).single()
+    const studentName  = student?.username ?? 'Un élève'
+    const formTitle    = formation?.title ?? 'ton coaching'
+
+    if (coachId) {
+      const coachBody =
+        firstStatus === 'scheduled'
+          ? `${studentName} a réservé "${formTitle}" — créneau confirmé automatiquement, retrouve le lien visio dans ton espace.`
+          : firstStatus === 'pending_coach_approval'
+            ? `${studentName} a réservé "${formTitle}" et propose un créneau. Acceptez ou refusez dans 48h.`
+            : `${studentName} a réservé "${formTitle}". Acceptez ou refusez dans 48h.`
+      await admin.from('notifications').insert({
+        user_id: coachId,
+        type:    firstStatus === 'scheduled' ? 'booking_accepted' : 'new_request',
+        title:   firstStatus === 'scheduled' ? 'Session confirmée' : 'Nouvelle réservation de coaching',
+        body:    coachBody,
+        data:    { booking_formation_id: formationId, student_id: userId },
+      })
+      sendCoachNewBookingEmail({
+        coachId,
+        studentUsername: studentName,
+        formationTitle:  formTitle,
+        packLabel:       pack?.label ?? null,
+        price:           pack?.price ?? null,
+      }).catch(err => console.error('[bookings] email coach error:', (err as Error).message))
+    }
+
+    if (firstStatus === 'scheduled') {
+      await admin.from('notifications').insert({
+        user_id: userId,
+        type:    'booking_accepted',
+        title:   'Coaching confirmé !',
+        body:    `Ta session "${formTitle}" est confirmée. Retrouve le lien de visio dans ton planning.`,
+        data:    { booking_id: anchorId, meeting_url: finalMeetingUrl },
+      })
+      sendStudentBookingAcceptedEmail({
+        studentId:      userId,
+        coachUsername:  coachProfile?.username ?? 'Ton coach',
+        formationTitle: formTitle,
+        bookingId:      anchorId,
+        scheduledAt:    firstScheduledAt,
+      }).catch(err => console.error('[bookings] email élève error:', (err as Error).message))
+    }
+  }
+
   for (let i = startIdx; i < sessionsCount; i++) {
     const isFirst = i === 0
     const row = {
@@ -175,170 +234,89 @@ export async function ensureCoachingBookings(
       if (bookingError.code === '23505') continue
       return { error: { message: bookingError.message, code: bookingError.code }, firstStatus }
     }
-    if (isFirst) anchorId = inserted?.id ?? null
-  }
-
-  /* Résa instantanée : capture du paiement + lien visio, comme le ferait
-     l'acceptation du coach. Si la capture échoue, on repasse la session en
-     attente d'approbation pour que le chemin coach (accept) capture plus tard. */
-  let finalMeetingUrl: string | null = null
-  if (firstStatus === 'scheduled' && anchorId) {
-    let captured = true
-    if (paymentIntentId) {
-      try {
-        await stripe.paymentIntents.capture(paymentIntentId)
-      } catch (err) {
-        const msg = (err as { message?: string; code?: string })
-        if (msg.message?.includes('already been captured') || msg.code === 'charge_already_captured') {
-          // déjà capturé — idempotent
-        } else {
-          captured = false
-          console.error('[bookings] capture Stripe échouée en résa instantanée:', msg.message)
-        }
-      }
-    }
-    if (captured) {
-      finalMeetingUrl = await createMeetingRoom(anchorId, firstScheduledAt)
-      await admin.from('bookings').update({ meeting_url: finalMeetingUrl }).eq('id', anchorId)
-    } else {
-      await admin.from('bookings').update({ status: 'pending_coach_approval' }).eq('id', anchorId)
-      firstStatus = 'pending_coach_approval'
-    }
-  }
-
-  /* Notifications + emails — seulement au premier passage (idempotence) */
-  if (startIdx === 0) {
-    const { data: student } = await admin.from('profiles').select('username').eq('id', userId).single()
-    const studentName  = student?.username ?? 'Un élève'
-    const formTitle    = formation?.title ?? 'ton coaching'
-
-    if (coachId) {
-      const coachBody =
-        firstStatus === 'scheduled'
-          ? `${studentName} a réservé "${formTitle}" — créneau confirmé automatiquement, retrouve le lien visio dans ton espace.`
-          : firstStatus === 'pending_coach_approval'
-            ? `${studentName} a réservé "${formTitle}" et propose un créneau. Acceptez ou refusez dans 48h.`
-            : `${studentName} a réservé "${formTitle}". Acceptez ou refusez dans 48h.`
-      await admin.from('notifications').insert({
-        user_id: coachId,
-        type:    firstStatus === 'scheduled' ? 'booking_accepted' : 'new_request',
-        title:   firstStatus === 'scheduled' ? 'Session confirmée' : 'Nouvelle réservation de coaching',
-        body:    coachBody,
-        data:    { booking_formation_id: formationId, student_id: userId },
-      })
-      sendCoachNewBookingEmail({
-        coachId,
-        studentUsername: studentName,
-        formationTitle:  formTitle,
-        packLabel:       pack?.label ?? null,
-        price:           pack?.price ?? null,
-      }).catch(err => console.error('[bookings] email coach error:', (err as Error).message))
-    }
-
-    if (firstStatus === 'scheduled' && anchorId) {
-      await admin.from('notifications').insert({
-        user_id: userId,
-        type:    'booking_accepted',
-        title:   'Coaching confirmé !',
-        body:    `Ta session "${formTitle}" est confirmée. Retrouve le lien de visio dans ton planning.`,
-        data:    { booking_id: anchorId, meeting_url: finalMeetingUrl },
-      })
-      sendStudentBookingAcceptedEmail({
-        studentId:      userId,
-        coachUsername:  coachProfile?.username ?? 'Ton coach',
-        formationTitle: formTitle,
-        bookingId:      anchorId,
-        scheduledAt:    firstScheduledAt,
-      }).catch(err => console.error('[bookings] email élève error:', (err as Error).message))
-    }
+    if (isFirst && inserted?.id) await onFirstBookingCreated(inserted.id)
   }
 
   return { error: null, firstStatus }
 }
 
 export type DeclinePaymentResult =
-  | { ok: true; mode: 'none' | 'cancelled' | 'refunded'; refundedCents?: number; voidedSiblingIds: string[] }
+  /* already : la séance était déjà remboursée avant cet appel */
+  | { ok: true; mode: 'none' | 'refunded'; refundedCents?: number; already?: boolean }
   | { ok: false; error: string }
 
-/* ─── Libération du paiement quand le coach refuse une session ───────────────
-   Toutes les sessions d'un pack partagent UN SEUL PaymentIntent :
-   - PI encore en autorisation (rien capturé) → on l'annule ; le pack entier
-     est alors caduc, ses autres sessions non tenues passent aussi en refus
-     (sinon l'élève pourrait réserver des sessions jamais payées).
-   - PI déjà capturé (session 2+ d'un pack accepté) → remboursement PARTIEL de
-     la part de cette session (montant / nb de sessions du pack), borné au
-     restant remboursable. Clé d'idempotence = booking, un double clic ne
-     rembourse pas deux fois. */
+const isActiveRefund = (r: Stripe.Refund): boolean => r.status !== 'failed' && r.status !== 'canceled'
+
+/* ─── Remboursement quand le coach refuse une session ────────────────────────
+   Le paiement est capturé à l'achat (décision X6) ; toutes les sessions d'un
+   pack partagent UN SEUL PaymentIntent. On rembourse la part de CETTE session
+   (montant / nb de sessions du pack : tout pour une séance seule), bornée au
+   restant remboursable ; la dernière séance refusée d'un pack récupère le
+   reliquat (arrondis). Jamais de capture ni d'annulation de PaymentIntent.
+   Double protection contre un double remboursement : refund déjà présent pour
+   ce booking (metadata), puis clé d'idempotence Stripe = booking. */
 export async function releaseDeclinedBookingPayment(
   admin: SupabaseClient,
   stripe: Stripe,
   booking: { id: string; stripe_payment_intent_id: string | null },
 ): Promise<DeclinePaymentResult> {
   const piId = booking.stripe_payment_intent_id
-  if (!piId) return { ok: true, mode: 'none', voidedSiblingIds: [] }
+  if (!piId) return { ok: true, mode: 'none' }
 
   let pi: Stripe.PaymentIntent
+  let refunds: Stripe.Refund[]
   try {
-    pi = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] })
+    const [piRes, refundsRes] = await Promise.all([
+      stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] }),
+      stripe.refunds.list({ payment_intent: piId, limit: 100 }),
+    ])
+    pi = piRes
+    refunds = refundsRes.data.filter(isActiveRefund)
   } catch (err) {
-    return { ok: false, error: `PaymentIntent introuvable : ${(err as Error).message}` }
-  }
-
-  if (pi.status === 'canceled') return { ok: true, mode: 'cancelled', voidedSiblingIds: [] }
-
-  if (pi.status === 'requires_capture') {
-    try {
-      await stripe.paymentIntents.cancel(piId)
-    } catch (err) {
-      return { ok: false, error: `Annulation Stripe échouée : ${(err as Error).message}` }
-    }
-    // Le PI est annulé : les autres séances du pack ne sont plus payées. Une
-    // nouvelle tentative en cas d'échec, puis alerte de réconciliation.
-    const voidSiblings = () => admin
-      .from('bookings')
-      .update({ status: 'declined_by_coach' })
-      .eq('stripe_payment_intent_id', piId)
-      .neq('id', booking.id)
-      .in('status', ['paid_pending_schedule', 'pending_coach_approval'])
-      .select('id')
-    let res = await voidSiblings()
-    if (res.error) res = await voidSiblings()
-    if (res.error) {
-      console.error('[RECONCILE] PI annulé mais séances du pack non annulées', { piId, bookingId: booking.id, error: res.error.message })
-    }
-    return { ok: true, mode: 'cancelled', voidedSiblingIds: (res.data ?? []).map(s => s.id) }
+    return { ok: false, error: `Lecture Stripe impossible : ${(err as Error).message}` }
   }
 
   if (pi.status !== 'succeeded') {
     return { ok: false, error: `Paiement dans un état inattendu (${pi.status})` }
   }
+  if (refunds.some(r => r.metadata?.booking_id === booking.id)) {
+    return { ok: true, mode: 'refunded', refundedCents: 0, already: true }
+  }
 
-  const { count } = await admin
+  const { count, error: countError } = await admin
     .from('bookings')
     .select('id', { count: 'exact', head: true })
     .eq('stripe_payment_intent_id', piId)
+  if (countError) return { ok: false, error: `Comptage des séances impossible : ${countError.message}` }
   const sessionsCount = Math.max(count ?? 1, 1)
 
+  const declinedBefore = refunds.filter(r => r.metadata?.reason === 'declined_by_coach').length
   const charge      = pi.latest_charge as Stripe.Charge | null
-  const alreadyBack = charge?.amount_refunded ?? 0
-  const refundable  = pi.amount_received - alreadyBack
-  const amount      = Math.min(Math.floor(pi.amount_received / sessionsCount), refundable)
-  if (amount <= 0) return { ok: true, mode: 'refunded', refundedCents: 0, voidedSiblingIds: [] }
+  const refundable  = pi.amount_received - (charge?.amount_refunded ?? 0)
+  const amount      = declinedBefore >= sessionsCount - 1
+    ? refundable
+    : Math.min(Math.floor(pi.amount_received / sessionsCount), refundable)
+  if (amount <= 0) return { ok: true, mode: 'refunded', refundedCents: 0 }
 
+  let refund: Stripe.Refund
   try {
-    await stripe.refunds.create(
+    refund = await stripe.refunds.create(
       { payment_intent: piId, amount, metadata: { booking_id: booking.id, reason: 'declined_by_coach' } },
       { idempotencyKey: `decline-${booking.id}` },
     )
   } catch (err) {
     return { ok: false, error: `Remboursement Stripe échoué : ${(err as Error).message}` }
   }
-  return { ok: true, mode: 'refunded', refundedCents: amount, voidedSiblingIds: [] }
+  if (!isActiveRefund(refund)) {
+    console.error('[bookings] remboursement refusé par Stripe', { booking_id: booking.id, refund_id: refund.id, status: refund.status })
+    return { ok: false, error: `Remboursement ${refund.status} (${refund.id})` }
+  }
+  return { ok: true, mode: 'refunded', refundedCents: amount }
 }
 
-/* Une séance donnée a-t-elle déjà été remboursée (refus coach) ? Sert de garde
-   avant de confirmer une séance dont le paiement est « déjà capturé ». */
+/* Une séance donnée a-t-elle déjà été remboursée (refus coach) ? Garde avant
+   de confirmer une séance. */
 export async function isBookingRefunded(stripe: Stripe, piId: string, bookingId: string): Promise<boolean> {
   const refunds = await stripe.refunds.list({ payment_intent: piId, limit: 100 })
-  return refunds.data.some(r => r.metadata?.booking_id === bookingId && r.status !== 'failed' && r.status !== 'canceled')
+  return refunds.data.some(r => r.metadata?.booking_id === bookingId && isActiveRefund(r))
 }

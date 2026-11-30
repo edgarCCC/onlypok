@@ -28,23 +28,23 @@ export async function POST(req: NextRequest) {
 
   if (!booking) return NextResponse.json({ error: 'Booking not found' }, { status: 404 })
 
-  // Capture Stripe payment
+  /* Paiement capturé à l'achat (décision X6) : accepter ne capture rien. On
+     vérifie seulement qu'il est bien encaissé et que CETTE séance n'a pas été
+     remboursée. */
   if (booking.stripe_payment_intent_id) {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, { apiVersion: '2026-04-22.dahlia' })
     try {
-      await stripe.paymentIntents.capture(booking.stripe_payment_intent_id)
-    } catch (e: unknown) {
-      const err = e as { message?: string; code?: string }
-      // Already captured = idempotent success
-      if (err.message?.includes('already been captured') || err.code === 'charge_already_captured') {
-        // Paiement déjà capturé (séance 2+ d'un pack) — sauf si CETTE séance a été remboursée
-        if (await isBookingRefunded(stripe, booking.stripe_payment_intent_id, booking_id)) {
-          return NextResponse.json({ error: 'Cette séance a déjà été remboursée, elle ne peut plus être confirmée.' }, { status: 409 })
-        }
-      } else {
-        console.error('[bookings/accept] stripe capture failed:', err.message)
-        return NextResponse.json({ error: 'Le paiement n\u2019a pas pu être encaissé (autorisation expirée ?). Contacte le support.' }, { status: 500 })
+      const pi = await stripe.paymentIntents.retrieve(booking.stripe_payment_intent_id)
+      if (pi.status !== 'succeeded') {
+        console.error('[bookings/accept] paiement non encaissé', { booking_id, pi_status: pi.status })
+        return NextResponse.json({ error: 'Le paiement de cette séance n\u2019est pas encaissé. Contacte le support.' }, { status: 409 })
       }
+      if (await isBookingRefunded(stripe, booking.stripe_payment_intent_id, booking_id)) {
+        return NextResponse.json({ error: 'Cette séance a déjà été remboursée, elle ne peut plus être confirmée.' }, { status: 409 })
+      }
+    } catch (e: unknown) {
+      console.error('[bookings/accept] lecture Stripe impossible:', (e as Error).message)
+      return NextResponse.json({ error: 'Vérification du paiement impossible, réessaie.' }, { status: 502 })
     }
   }
 
@@ -52,15 +52,21 @@ export async function POST(req: NextRequest) {
   const meetingUrl = await createMeetingRoom(booking_id, booking.scheduled_at)
 
   // Écriture service-role (propriété + statut vérifiés ci-dessus ; aucune écriture client sur bookings — RLS)
-  const { error } = await createAdminSupabaseClient()
+  const { data: updated, error } = await createAdminSupabaseClient()
     .from('bookings')
     .update({ status: 'scheduled', ...(meetingUrl ? { meeting_url: meetingUrl } : {}) })
     .eq('id', booking_id)
+    .eq('status', 'pending_coach_approval')
+    .select('id')
 
+  // Refus (ou acceptation) concurrent : la séance n'est plus en attente.
+  if (!error && !updated?.length) {
+    return NextResponse.json({ error: 'Cette demande a déjà été traitée.' }, { status: 409 })
+  }
   if (error) {
-    // Paiement déjà capturé côté Stripe : à rapprocher à la main (détail dans les logs seulement).
-    console.error('[RECONCILE] paiement capturé mais statut non mis à jour', { booking_id, error: error.message })
-    return NextResponse.json({ error: 'Paiement encaissé mais confirmation non enregistrée : réessaie ou contacte le support.' }, { status: 500 })
+    // Rien n'a bougé côté Stripe : un nouvel essai suffit (détail dans les logs seulement).
+    console.error('[bookings/accept] statut non mis à jour', { booking_id, error: error.message })
+    return NextResponse.json({ error: 'Confirmation non enregistrée : réessaie ou contacte le support.' }, { status: 500 })
   }
 
   const { data: formation } = await supabase

@@ -8,7 +8,7 @@ import { object, readJsonBody, string, uuid } from '@/lib/validate'
 // POST /api/bookings/confirm-slot
 // Body: { booking_id, scheduled_at }
 // Student proposes a time slot → status becomes pending_coach_approval
-// Coach then accepts (captures Stripe, generates Jitsi link) or declines
+// Coach then accepts (visio link; payment already captured) or declines (refund)
 
 // Q11 : type et longueur seulement — le format ISO strict, le délai, la grille et
 // les disponibilités restent à validateSlot (R3), sans doublon.
