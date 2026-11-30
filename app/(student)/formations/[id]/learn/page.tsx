@@ -14,6 +14,7 @@ import FourAcesLoader from '@/components/FourAcesLoader'
 import VideoStudio from '@/components/VideoStudio'
 import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
 import { readFormationVideoUrl } from '@/lib/video-columns'
+import { hasActivePurchase } from '@/lib/purchases'
 
 const BG     = 'var(--bg)'
 const SURF   = 'color-mix(in srgb, var(--overlay) 3%, transparent)'
@@ -249,13 +250,16 @@ function LearnInner() {
       const free = f?.price === 0
 
       if (user) {
-        const [{ data: purchase }, { data: prog }] = await Promise.all([
-          supabase.from('formation_purchases').select('id').eq('formation_id', id).eq('user_id', user.id).limit(1),
+        const [bought, { data: prog }] = await Promise.all([
+          hasActivePurchase(supabase, id, user.id).catch((e: unknown) => {
+            console.error('[learn] vérification de l’achat :', e instanceof Error ? e.message : e)
+            return false
+          }),
           supabase.from('formation_progress')
             .select('lesson_id')
             .eq('formation_id', id).eq('user_id', user.id).eq('completed', true),
         ])
-        const purchased = (purchase?.length ?? 0) > 0 || free
+        const purchased = bought || free
         setHasPurchased(purchased)
         if (!purchased) { router.replace(`/formations/${id}`); return }
 

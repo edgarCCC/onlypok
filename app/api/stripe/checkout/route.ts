@@ -5,6 +5,7 @@ import { validateSlot, supabaseSlotStore, SLOT_REJECTION_HTTP } from '@/lib/slot
 import { int, object, optional, readJsonBody, string, uuid } from '@/lib/validate'
 import { resolveAppOrigin } from '@/lib/app-origin'
 import { chargeCents } from '@/lib/fees'
+import { hasActivePurchase } from '@/lib/purchases'
 
 /* Q11 — schéma du corps : UUID de formation, index de pack entier borné (l'index
    réel est ensuite contrôlé contre formation.coaching_packs → 400), créneau typé
@@ -45,17 +46,15 @@ export async function POST(req: NextRequest) {
        est un registre (1 ligne par paiement) : .limit(1) et non .single(), qui
        échouerait dès 2 lignes et laisserait passer un double achat. */
     if (formation.content_type !== 'coaching') {
-      const { data: existing, error: existingError } = await supabase
-        .from('formation_purchases')
-        .select('id')
-        .eq('formation_id', formation_id)
-        .eq('user_id', user.id)
-        .limit(1)
-      if (existingError) {
-        console.error('[stripe/checkout] purchase check failed:', existingError.message)
+      /* Un achat remboursé ne bloque pas un nouvel achat. */
+      let alreadyBought: boolean
+      try {
+        alreadyBought = await hasActivePurchase(supabase, formation_id, user.id)
+      } catch (err) {
+        console.error('[stripe/checkout] purchase check failed:', (err as Error).message)
         return NextResponse.json({ error: 'Vérification de l’achat impossible, réessaie.' }, { status: 500 })
       }
-      if (existing && existing.length > 0) return NextResponse.json({ error: 'Already purchased' }, { status: 409 })
+      if (alreadyBought) return NextResponse.json({ error: 'Already purchased' }, { status: 409 })
     }
 
     const isCoachingType = formation.content_type === 'coaching'

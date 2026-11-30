@@ -139,3 +139,53 @@ async function legacyUpsert(
       }, { onConflict: 'formation_id,user_id', ignoreDuplicates: true })
   return { error: toErr(error) }
 }
+
+/* refunded_at absente = sql/purchase-refunds.sql pas encore exécuté. */
+const isRefundColumnMissing = (err: { code?: string; message?: string } | null): boolean =>
+  !!err && (err.code === '42703' || err.code === 'PGRST204') && (err.message ?? '').includes('refunded_at')
+
+/* Achat valable (non remboursé) de ce contenu par cet utilisateur. Avant le
+   SQL, repli explicite sans le filtre (loggué) : comportement d'avant R9.
+   Lève une erreur si la lecture échoue : l'appelant décide quoi en faire. */
+export async function hasActivePurchase(
+  client: SupabaseClient,
+  formationId: string,
+  userId: string,
+): Promise<boolean> {
+  const base = () => client.from('formation_purchases').select('id')
+    .eq('formation_id', formationId).eq('user_id', userId).limit(1)
+  const { data, error } = await base().is('refunded_at', null)
+  if (!error) return (data?.length ?? 0) > 0
+  if (!isRefundColumnMissing(error)) throw new Error(error.message)
+  console.error('[purchases] refunded_at absente (sql/purchase-refunds.sql à exécuter) : achats remboursés non filtrés')
+  const legacy = await base()
+  if (legacy.error) throw new Error(legacy.error.message)
+  return (legacy.data?.length ?? 0) > 0
+}
+
+/* Remboursement total d'un paiement (webhook charge.refunded) : l'achat lié
+   à la session Checkout de ce PaymentIntent reçoit refunded_at. Idempotent :
+   une ligne déjà marquée n'est pas réécrite. found=false : aucun achat connu. */
+export async function markPurchaseRefunded(
+  admin: SupabaseClient,
+  stripe: Stripe,
+  paymentIntentId: string,
+): Promise<{ error: PurchaseError; found: boolean; sessionId?: string }> {
+  const sessions = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 })
+  const sessionId = sessions.data[0]?.id
+  if (!sessionId) return { error: null, found: false }
+
+  const { data: rows, error } = await admin.from('formation_purchases')
+    .select('id, refunded_at').eq('stripe_session_id', sessionId)
+  if (error) {
+    const hint = isRefundColumnMissing(error) ? ' (exécuter sql/purchase-refunds.sql)' : ''
+    return { error: { message: error.message + hint, code: error.code }, found: false, sessionId }
+  }
+  if (!rows?.length) return { error: null, found: false, sessionId }
+  if (rows.every(r => r.refunded_at)) return { error: null, found: true, sessionId }
+
+  const { error: updateError } = await admin.from('formation_purchases')
+    .update({ refunded_at: new Date().toISOString() })
+    .eq('stripe_session_id', sessionId).is('refunded_at', null)
+  return { error: toErr(updateError), found: true, sessionId }
+}

@@ -320,3 +320,22 @@ export async function isBookingRefunded(stripe: Stripe, piId: string, bookingId:
   const refunds = await stripe.refunds.list({ payment_intent: piId, limit: 100 })
   return refunds.data.some(r => r.metadata?.booking_id === bookingId && isActiveRefund(r))
 }
+
+/* Séances remboursées hors refus du coach (tableau de bord Stripe, webhook
+   charge.refunded). Statut 'refunded' : hors de l'index unique des créneaux
+   (sql/bookings-slot-unique.sql ne couvre que scheduled/pending_coach_approval),
+   le créneau redevient libre. Idempotent : une séance déjà refusée ou
+   remboursée n'est pas touchée. */
+export async function markBookingsRefunded(
+  admin: SupabaseClient,
+  bookingIds: readonly string[],
+): Promise<{ error: { message: string; code?: string } | null; updated: string[] }> {
+  if (!bookingIds.length) return { error: null, updated: [] }
+  const { data, error } = await admin.from('bookings')
+    .update({ status: 'refunded' })
+    .in('id', [...bookingIds])
+    .not('status', 'in', '(declined_by_coach,refunded)')
+    .select('id')
+  if (error) return { error: { message: error.message, code: error.code }, updated: [] }
+  return { error: null, updated: (data ?? []).map(r => r.id as string) }
+}

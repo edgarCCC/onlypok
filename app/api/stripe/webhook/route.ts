@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import { sendAdminAlertEmail } from '@/lib/email'
 import { recordPurchaseFromSession } from '@/lib/purchases'
 import { ensureCoachingBookings } from '@/lib/bookings'
+import { handleChargeRefunded, handleDisputeCreated } from './events'
 
 /* Disable body parsing — Stripe needs the raw buffer to verify the signature */
 export const runtime = 'nodejs'
@@ -75,6 +76,34 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'booking insert failed' }, { status: 500 })
       }
     }
+  }
+
+  /* R9 — remboursements, litiges, échecs. Idempotents : une erreur répond 500
+     et Stripe rejoue l'événement. */
+  try {
+    switch (event.type) {
+      case 'charge.refunded':
+        await handleChargeRefunded(createAdminSupabaseClient(), stripe, event.data.object)
+        break
+      case 'charge.dispute.created':
+        await handleDisputeCreated(createAdminSupabaseClient(), stripe, event.data.object)
+        break
+      /* Ni réservation ni achat : ils ne naissent que sur checkout.session.completed
+         payé. Un échec de carte peut précéder un paiement réussi de la même session. */
+      case 'payment_intent.payment_failed': {
+        const pi = event.data.object
+        console.warn('[stripe/webhook] paiement échoué', { event: event.id, payment_intent: pi.id, code: pi.last_payment_error?.code, decline_code: pi.last_payment_error?.decline_code })
+        break
+      }
+      case 'checkout.session.expired': {
+        const s = event.data.object
+        console.info('[stripe/webhook] session Checkout expirée', { event: event.id, session: s.id, formation_id: s.metadata?.formation_id, user_id: s.metadata?.user_id })
+        break
+      }
+    }
+  } catch (err) {
+    console.error(`[stripe/webhook] ${event.type} en échec`, { event: event.id, erreur: (err as Error).message })
+    return NextResponse.json({ error: `${event.type} failed` }, { status: 500 })
   }
 
   return NextResponse.json({ received: true })

@@ -20,7 +20,7 @@ export const GREEN  = 'var(--gain)'
 export const RED    = 'var(--error)'
 
 /* ── Types ──────────────────────────────────────────────────── */
-export type BookingStatus = 'pending_coach_approval' | 'paid_pending_schedule' | 'scheduled' | 'completed' | 'declined_by_coach'
+export type BookingStatus = 'pending_coach_approval' | 'paid_pending_schedule' | 'scheduled' | 'completed' | 'declined_by_coach' | 'refunded'
 
 export type StudentLite = {
   id: string
@@ -184,6 +184,7 @@ export function StatusPill({ status }: { status: BookingStatus }) {
     scheduled:              { label: 'Planifiée',      color: GREEN,  bg: `color-mix(in srgb, ${GREEN} 7%, transparent)`  },
     completed:              { label: 'Terminée',       color: VIOLET, bg: `color-mix(in srgb, ${VIOLET} 8%, transparent)` },
     declined_by_coach:      { label: 'Refusée',        color: RED,    bg: `color-mix(in srgb, ${RED} 7%, transparent)`    },
+    refunded:               { label: 'Remboursée',     color: SILVER, bg: 'color-mix(in srgb, var(--brand) 6%, transparent)' },
   }
   const c = cfg[status] ?? { label: status, color: SILVER, bg: 'color-mix(in srgb, var(--brand) 6%, transparent)' }
   return (

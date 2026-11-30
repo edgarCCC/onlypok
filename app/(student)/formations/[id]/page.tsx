@@ -1,6 +1,6 @@
 import Stripe from 'stripe'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
-import { recordPurchaseFromSession } from '@/lib/purchases'
+import { hasActivePurchase, recordPurchaseFromSession } from '@/lib/purchases'
 import { readFormationVideoUrl } from '@/lib/video-columns'
 import FormationDetailClient from './FormationDetailClient'
 import { notFound } from 'next/navigation'
@@ -115,10 +115,7 @@ export default async function FormationDetailPage({
 
     /* 4 — purchase status */
     user
-      ? supabase
-          .from('formation_purchases').select('id')
-          .eq('formation_id', id).eq('user_id', user.id).limit(1)
-          .then(r => (r.data?.length ?? 0) > 0 || formation.price === 0)
+      ? hasActivePurchase(supabase, id, user.id).then(bought => bought || formation.price === 0)
       : Promise.resolve(formation.price === 0),
   ])
 
