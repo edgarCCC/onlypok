@@ -14,7 +14,7 @@ import FourAcesLoader from '@/components/FourAcesLoader'
 import VideoStudio from '@/components/VideoStudio'
 import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
 import { readFormationVideoUrl } from '@/lib/video-columns'
-import { hasActivePurchase } from '@/lib/purchases'
+import { hasActivePurchase } from '@/lib/purchase-access'
 
 const BG     = 'var(--bg)'
 const SURF   = 'color-mix(in srgb, var(--overlay) 3%, transparent)'
