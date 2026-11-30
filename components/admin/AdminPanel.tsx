@@ -232,6 +232,13 @@ export default function AdminPanel({ validationsHref }: { validationsHref: strin
                 </div>
                 <ChevronRight size={18} color={SILVER} />
               </Link>
+              <Link href="/admin/versements" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: CARD, border: `1px solid ${BORDER}`, borderRadius: 14, padding: '18px 24px', textDecoration: 'none' }}>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: CREAM, marginBottom: 4 }}>Versements</div>
+                  <div style={{ fontSize: 13, color: SILVER }}>Virements manuels aux coachs : dû, versé, reste à verser, historique et corrections.</div>
+                </div>
+                <ChevronRight size={18} color={SILVER} />
+              </Link>
             </div>
           </section>
 

@@ -8,6 +8,8 @@ type Buyer = { id?: string; username?: string | null }
 export interface RawPurchase {
   id: string; created_at: string; formation_id?: string
   amount_paid: number | null; net_amount: number | null; platform_fee_pct: number | null
+  /** Absent tant que sql/purchase-refunds.sql n'est pas passé. */
+  refunded_at?: string | null
   formations?: FormationLite | FormationLite[] | null; profiles?: Buyer | Buyer[] | null
 }
 export type SaleType = 'formation' | 'video' | 'coaching'
@@ -25,6 +27,8 @@ export interface Sale {
   fee: number
   /** Ce qui revient au coach. */
   net: number
+  /** Remboursé en entier à l'élève : hors des totaux. */
+  refunded?: boolean
 }
 
 const one = <T,>(value: T | T[] | null | undefined): T | null => (Array.isArray(value) ? value[0] ?? null : value ?? null)
@@ -49,12 +53,14 @@ export function toSale(purchase: RawPurchase): Sale {
     studentId: buyer?.id ?? null,
     studentName: buyer?.username ?? 'Élève',
     gross, net, fee: cents(gross - net),
+    refunded: !!purchase.refunded_at,
   }
 }
 
 export interface RevenueTotals { gross: number; fees: number; net: number; sales: number; averageNet: number | null; thisMonth: number; lastMonth: number; students: number; returning: number }
 
-export function totals(sales: readonly Sale[], now: Date): RevenueTotals {
+export function totals(all: readonly Sale[], now: Date): RevenueTotals {
+  const sales = all.filter((sale) => !sale.refunded)
   const sum = (pick: (sale: Sale) => number, list: readonly Sale[] = sales) => cents(list.reduce((total, sale) => total + pick(sale), 0))
   const current = monthKey(now)
   const previous = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1))

@@ -6,6 +6,7 @@ import { Download, Search } from 'lucide-react'
 import FourAcesLoader from '@/components/FourAcesLoader'
 import { useUser } from '@/hooks/useUser'
 import { TYPE_LABEL, byType, filterSales, monthly, toCsv, topContents, toSale, totals, type RawPurchase, type Sale, type SaleType } from './revenue'
+import type { Balance } from '@/lib/payouts'
 import './revenue.css'
 
 /* Repères de la micro-entreprise repris de l'ancienne page : plafond de chiffre d'affaires et franchise de TVA. */
@@ -15,6 +16,7 @@ const PAGE = 30
 const TYPES: (SaleType | 'all')[] = ['all', 'formation', 'video', 'coaching']
 
 const euro = (value: number, digits = 0) => `${value.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`
+const eurCents = (cents: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 const dayText = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
 
 export default function CoachRevenue() {
@@ -25,12 +27,14 @@ export default function CoachRevenue() {
   const [type, setType] = useState<SaleType | 'all'>('all')
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(PAGE)
+  // null : section masquée (migration absente ou lecture impossible), sans erreur visible pour le coach
+  const [payouts, setPayouts] = useState<CoachPayouts | null>(null)
 
   useEffect(() => {
     if (!user) return
     let alive = true
     // Chaque ligne est un paiement : la limite doit couvrir tout l'historique, sinon les totaux sont tronqués
-    fetch('/api/coach/purchases?limit=10000')
+    const purchases = fetch('/api/coach/purchases?limit=10000')
       .then(async (response) => {
         if (!response.ok) throw new Error(String(response.status))
         const body = (await response.json()) as { purchases?: RawPurchase[] }
@@ -40,15 +44,24 @@ export default function CoachRevenue() {
         console.error('[coach revenus]', failure instanceof Error ? failure.message : failure)
         if (alive) setError('Tes ventes n’ont pas pu se charger. Recharge la page.')
       })
-      .finally(() => { if (alive) setLoading(false) })
+    const transfers = fetch('/api/coach/payouts')
+      .then(async (response) => {
+        if (!response.ok) throw new Error(String(response.status))
+        const body = (await response.json()) as CoachPayouts
+        if (alive && body.balance) setPayouts({ balance: body.balance, payouts: body.payouts ?? [] })
+      })
+      .catch((failure) => console.error('[coach versements]', failure instanceof Error ? failure.message : failure))
+    Promise.all([purchases, transfers]).finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [user])
 
   const now = useMemo(() => new Date(), [])
   const total = useMemo(() => totals(sales, now), [sales, now])
-  const months = useMemo(() => monthly(sales, now), [sales, now])
-  const types = useMemo(() => byType(sales), [sales])
-  const top = useMemo(() => topContents(sales), [sales])
+  // Les achats remboursés restent dans la liste mais sortent des chiffres
+  const kept = useMemo(() => sales.filter((sale) => !sale.refunded), [sales])
+  const months = useMemo(() => monthly(kept, now), [kept, now])
+  const types = useMemo(() => byType(kept), [kept])
+  const top = useMemo(() => topContents(kept), [kept])
   const list = useMemo(() => filterSales(sales, type, query), [sales, type, query])
 
   const exportCsv = () => {
@@ -65,7 +78,7 @@ export default function CoachRevenue() {
 
   const maxMonth = Math.max(...months.map((month) => month.net), 1)
   const year = now.getFullYear()
-  const yearNet = sales.filter((sale) => new Date(sale.date).getFullYear() === year).reduce((sum, sale) => sum + sale.net, 0)
+  const yearNet = kept.filter((sale) => new Date(sale.date).getFullYear() === year).reduce((sum, sale) => sum + sale.net, 0)
   const microPct = Math.min((yearNet / MICRO_THRESHOLD) * 100, 100)
   const monthName = now.toLocaleDateString('fr-FR', { month: 'long' })
 
@@ -105,6 +118,8 @@ export default function CoachRevenue() {
               </dl>
             </div>
           </section>
+
+          {payouts && <PayoutsSection data={payouts} />}
 
           <section className="cr-section" aria-labelledby="cr-months">
             <h2 id="cr-months" className="t-heading">Douze derniers mois</h2>
@@ -169,10 +184,10 @@ export default function CoachRevenue() {
                         <tr key={sale.id}>
                           <td className="dim">{dayText(sale.date)}</td>
                           <td>{sale.studentId ? <Link href={`/coach/students/${sale.studentId}`}>{sale.studentName}</Link> : sale.studentName}</td>
-                          <td className="name" title={sale.title}>{sale.title}<span className="cr-tag">{TYPE_LABEL[sale.type]}</span></td>
+                          <td className="name" title={sale.title}>{sale.title}<span className="cr-tag">{TYPE_LABEL[sale.type]}</span>{sale.refunded && <span className="cr-tag">Remboursé</span>}</td>
                           <td className="r dim">{euro(sale.gross, 2)}</td>
                           <td className="r dim">{sale.fee > 0 ? `− ${euro(sale.fee, 2)}` : '—'}</td>
-                          <td className="r"><b>{euro(sale.net, 2)}</b></td>
+                          <td className="r">{sale.refunded ? <s className="dim">{euro(sale.net, 2)}</s> : <b>{euro(sale.net, 2)}</b>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -204,5 +219,48 @@ export default function CoachRevenue() {
         </>
       )}
     </div>
+  )
+}
+
+interface CoachPayouts {
+  balance: Balance
+  payouts: { id: string; amountCents: number; paidOn: string; reference: string }[]
+}
+
+/* Virements manuels d'OnlyPok (F3) : ce qui a été versé, ce qui reste, ce qui viendra. */
+function PayoutsSection({ data }: { data: CoachPayouts }) {
+  const { balance, payouts } = data
+  const advance = balance.remainingCents < 0
+  return (
+    <section className="cr-section" aria-labelledby="cr-payouts">
+      <h2 id="cr-payouts" className="t-heading">Versements</h2>
+      <dl className="cr-kpis cr-kpis-row">
+        <div><dt>Versé</dt><dd className="num">{eurCents(balance.paidCents)}</dd><span>{payouts.length} {payouts.length > 1 ? 'virements' : 'virement'}</span></div>
+        <div><dt>À venir</dt><dd className="num">{eurCents(balance.pendingCents)}</dd><span>Séances pas encore jouées, contenus récents</span></div>
+        {advance ? (
+          <div><dt>Avance à régulariser</dt><dd className="num">{eurCents(-balance.remainingCents)}</dd><span>Un élève a été remboursé après ton dernier virement ; ce montant sera déduit de tes prochains revenus.</span></div>
+        ) : (
+          <div><dt>Reste à te verser</dt><dd className="num">{eurCents(balance.remainingCents)}</dd><span>Versé par virement bancaire</span></div>
+        )}
+      </dl>
+      {payouts.length === 0 ? (
+        <p className="cr-none t-2">Aucun virement pour l’instant. Ils apparaîtront ici dès le premier.</p>
+      ) : (
+        <div className="cr-scroll">
+          <table className="cr-table">
+            <thead><tr><th>Date</th><th>Référence</th><th className="r">Montant</th></tr></thead>
+            <tbody>
+              {payouts.map((payout) => (
+                <tr key={payout.id}>
+                  <td className="dim">{dayText(`${payout.paidOn}T12:00:00`)}</td>
+                  <td className="name" title={payout.reference}>{payout.reference}</td>
+                  <td className="r"><b>{eurCents(payout.amountCents)}</b></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
   )
 }
