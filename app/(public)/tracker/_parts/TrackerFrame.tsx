@@ -26,7 +26,7 @@ export default function TrackerFrame({ children }: { children: ReactNode }) {
   useEffect(() => { tabs.current?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [pathname])
 
   return (
-    <div className="tk">
+    <main className="tk">
       <header className="tk-head">
         <h1 className="t-title">Tracker</h1>
         {status === 'ready' && (
@@ -52,7 +52,7 @@ export default function TrackerFrame({ children }: { children: ReactNode }) {
       {status === 'ready' && children}
 
       <ImportDialog open={importing} onClose={() => setImporting(false)} />
-    </div>
+    </main>
   )
 }
 

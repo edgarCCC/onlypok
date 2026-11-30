@@ -362,7 +362,7 @@
 @media (min-width: 768px) { .lp-fcols { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 399px) { .lp-fcols { grid-template-columns: 1fr; } }
 .lp-fcols h3 { margin-bottom: var(--space-2); }
-.lp-fcols a { display: block; padding: var(--space-2) 0; color: var(--text-2); font-size: var(--text-body-dense); text-decoration: none; transition: color var(--dur-hover) ease; }
+.lp-fcols a { display: flex; align-items: center; min-height: 44px; padding: var(--space-2) 0; color: var(--text-2); font-size: var(--text-body-dense); text-decoration: none; transition: color var(--dur-hover) ease; }
 @media (hover: hover) and (pointer: fine) { .lp-fcols a:hover { color: var(--text); } }
 .lp-fnote { display: grid; gap: var(--space-2); margin-top: var(--space-8); padding-top: var(--space-6); border-top: 1px solid var(--border); color: var(--text-3); font-size: var(--text-label); }
 

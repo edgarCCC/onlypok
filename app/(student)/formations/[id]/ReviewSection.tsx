@@ -378,7 +378,7 @@ export default function ReviewSection({ reviews, avgRating, distribution, catego
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             {hasPurchased && !userHasReview && (
               <button onClick={onOpenReviewModal}
-                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 18px', borderRadius: 10, border: `1px solid color-mix(in srgb, ${typeColor} 25%, transparent)`, background: `color-mix(in srgb, ${typeColor} 7%, transparent)`, color: typeColor, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
+                style={{ display: 'flex', alignItems: 'center', gap: 6, minHeight: 44, padding: '9px 18px', borderRadius: 10, border: `1px solid color-mix(in srgb, ${typeColor} 25%, transparent)`, background: `color-mix(in srgb, ${typeColor} 7%, transparent)`, color: typeColor, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>
                 <Star size={13} /> Laisser un avis
               </button>
             )}

@@ -12,7 +12,7 @@ export default async function AdminPanelLayout({ children }: { children: React.R
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)' }}>
       <AdminTopbar email={user.email ?? ''} />
-      {children}
+      <main>{children}</main>
     </div>
   )
 }

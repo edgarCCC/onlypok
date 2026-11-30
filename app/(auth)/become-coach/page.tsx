@@ -226,7 +226,7 @@ export default function BecomeCoachPage() {
         <div className="ui-field">
           <label className="ui-field-label" htmlFor="bc-phone">Téléphone</label>
           <div className="au-inline">
-            <SelectInput value={phoneCode} onChange={setPhoneCode} options={CALLING_CODES.map((c) => ({ value: c.code, label: `${c.code} ${c.label}` }))} style={{ width: 'auto', flexShrink: 0 }} />
+            <SelectInput ariaLabel="Indicatif du pays" value={phoneCode} onChange={setPhoneCode} options={CALLING_CODES.map((c) => ({ value: c.code, label: `${c.code} ${c.label}` }))} style={{ width: 'auto', flexShrink: 0 }} />
             <input id="bc-phone" className="ui-input" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} autoComplete="tel-national" placeholder="6 12 34 56 78" />
           </div>
         </div>

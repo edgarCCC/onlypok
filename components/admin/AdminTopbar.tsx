@@ -15,14 +15,14 @@ export default function AdminTopbar({ email }: { email: string }) {
   }
 
   return (
-    <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px clamp(20px,5vw,64px)', borderBottom: `1px solid ${BORDER}`, background: 'var(--bg)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+    <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '14px clamp(20px,5vw,64px)', borderBottom: `1px solid ${BORDER}`, background: 'var(--bg)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
         <Logo href="/admin" label="OnlyPok, administration" />
         <span className="ui-nav-role">Admin</span>
       </div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <span style={{ fontSize: 12, color: SILVER }}>{email}</span>
-        <button onClick={logout} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', background: 'color-mix(in srgb, var(--overlay) 5%, transparent)', border: `1px solid ${BORDER}`, borderRadius: 8, color: SILVER, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, minWidth: 0 }}>
+        <span style={{ fontSize: 12, color: SILVER, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{email}</span>
+        <button onClick={logout} style={{ display: 'flex', flexShrink: 0, minHeight: 44, alignItems: 'center', gap: 6, padding: '7px 14px', background: 'color-mix(in srgb, var(--overlay) 5%, transparent)', border: `1px solid ${BORDER}`, borderRadius: 8, color: SILVER, fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>
           <LogOut size={13} /> Déconnexion
         </button>
       </div>

@@ -39,6 +39,18 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
     return () => document.removeEventListener('mousedown', handler)
   }, [setIsSearchOverlayOpen])
 
+  /* Échap ferme le menu, la liste de choix ouverte et le fond de la recherche */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setShowMenu(false)
+      setActiveField(null)
+      setIsSearchOverlayOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [setIsSearchOverlayOpen])
+
   const headerAccentColor = HEADER_TAB_COLORS[headerTab]
   const headerFields      = HEADER_FIELDS[headerTab]
   const showBigSearch     = !isScrolled || isSearchOverlayOpen
@@ -70,6 +82,20 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
           .fdet-header-center > * { position: static !important; grid-area: 1 / 1; }
         }
         @media (max-width: 959px) { .fdet-tabs button { padding: 8px 12px !important; } }
+        /* Téléphone : le header passe sur deux rangées (logo + actions, puis onglets), comme sur la marketplace. */
+        @media (max-width: 700px) {
+          .fdet-header-row { flex-wrap: wrap !important; height: auto !important; padding: 10px 16px !important; row-gap: 10px !important; }
+          .fdet-header-center { min-width: 100% !important; order: 3; }
+          .fdet-search-inner { padding: 0 16px !important; }
+          .fdet-help { display: none !important; }
+          .fdet-page[data-big="true"] { padding-top: 290px !important; }
+          .fdet-page[data-big="false"] { padding-top: 130px !important; }
+        }
+        /* Cibles tactiles de 44 px (apple-design, mobile-native) */
+        @media (pointer: coarse) {
+          .fdet-header-row :is(a, button) { min-height: 44px; min-width: 44px; }
+          .fdet-tabs button { min-height: 44px; }
+        }
         /* « Se connecter » visiteur : dans la rangée à partir de 960px, dans le menu en dessous (N1 / P1) */
         .fdet-login-row { color: ${SILVER}; transition: color 0.15s ease, background-color 0.15s ease, transform 0.1s cubic-bezier(0.23,1,0.32,1); }
         .fdet-login-menu { color: ${SILVER}; transition: color 0.15s ease, background-color 0.15s ease; }
@@ -94,7 +120,7 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
 
           {/* Back + Logo + badge Élève */}
           <div className="fdet-header-left" style={{ display: 'contents' }}>
-          <button onClick={() => router.back()} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px 8px', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 6, color: SILVER, flexShrink: 0, transition: 'color 0.15s, background 0.15s' }}
+          <button type="button" aria-label="Retour" onClick={() => router.back()} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '6px 8px', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 6, color: SILVER, flexShrink: 0, transition: 'color 0.15s, background 0.15s' }}
             onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = CREAM; (e.currentTarget as HTMLButtonElement).style.background = 'color-mix(in srgb, var(--brand) 5%, transparent)' }}
             onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = SILVER; (e.currentTarget as HTMLButtonElement).style.background = 'none' }}>
             <ArrowLeft size={15} />
@@ -191,7 +217,7 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
                 </Link>
               </>
             ) : null}
-            <button
+            <button type="button" aria-label="Aide" className="fdet-help"
               style={{ width: 38, height: 38, borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 3%, transparent)', border: '1px solid var(--forest)', color: SILVER, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = CREAM }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = SILVER }}>
@@ -244,7 +270,7 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
             transition: 'all 0.4s cubic-bezier(0.2,0.8,0.2,1)',
             display: 'flex', justifyContent: 'center', paddingBottom: 20,
             transform: showBigSearch ? 'translateY(0) scale(1)' : 'translateY(-24px) scale(0.97)' }}>
-          <div style={{ width: '100%', maxWidth: 860, position: 'relative', padding: '0 40px' }}>
+          <div className="fdet-search-inner" style={{ width: '100%', maxWidth: 860, position: 'relative', padding: '0 40px' }}>
             <div style={{ display: 'flex', alignItems: 'center',
               background: 'var(--surface)', backdropFilter: 'blur(25px)',
               border: '1.5px solid var(--forest)', borderRadius: 50,
@@ -254,7 +280,7 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
                 const isActive = activeField === field.key
                 const isLast   = idx === headerFields.length - 1
                 return (
-                  <div key={field.key} style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <div key={field.key} style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', alignItems: 'center' }}>
                     <button onClick={() => setActiveField(isActive ? null : field.key)}
                       style={{ flex: 1, textAlign: 'left', border: 'none', padding: '12px 26px', cursor: 'pointer',
                         background: isActive ? 'color-mix(in srgb, var(--brand) 8%, transparent)' : 'transparent',
@@ -334,7 +360,7 @@ export default function DetailHeader({ initialContentType, isScrolled, isSearchO
               })}
 
               <div style={{ paddingLeft: 8 }}>
-                <button onClick={() => router.push('/formations')}
+                <button type="button" aria-label="Lancer la recherche" onClick={() => router.push('/formations')}
                   style={{ width: 52, height: 52, borderRadius: '50%', background: 'var(--violet)',
                     border: 'none', display: 'flex', alignItems: 'center', justifyContent: 'center',
                     cursor: 'pointer', boxShadow: 'none', flexShrink: 0, transition: 'box-shadow 0.3s' }}>

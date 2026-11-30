@@ -22,6 +22,8 @@
   border-bottom: 1px solid var(--coach-border);
 }
 
+@media (max-width: 359px) { .coach-header { gap: 8px; padding: 0 12px; } }
+
 /* Onglets principaux */
 .coach-tabs { display: flex; align-items: center; gap: 2px; height: 100%; }
 .coach-tab {
@@ -69,6 +71,9 @@
 .coach-icon-btn:hover, .coach-icon-btn[data-open] {
   color: var(--coach-cream); background: color-mix(in srgb, var(--overlay) 5%, transparent); border-color: var(--coach-border);
 }
+/* Zone d'appui de 44 px sans agrandir la barre (téléphone, tablette) */
+@media (pointer: coarse) { .coach-icon-btn::before, .coach-account-btn::before { content: ''; position: absolute; inset: -5px; } }
+.coach-account-btn { position: relative; }
 .coach-icon-btn:focus-visible, .coach-account-btn:focus-visible { outline: 2px solid var(--coach-violet); outline-offset: 2px; }
 .coach-dot-badge {
   position: absolute; top: -4px; right: -6px;

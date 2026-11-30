@@ -207,6 +207,7 @@
   font: 400 var(--text-body)/1.5 var(--font-text);
   transition: border-color var(--dur-hover) ease, background-color var(--dur-hover) ease;
 }
+@media (pointer: coarse) { .ui-input { min-height: 44px; } }
 textarea.ui-input { min-height: 96px; padding: var(--space-2) var(--space-3); resize: vertical; }
 .ui-input::placeholder { color: var(--text-3); }
 .ui-input.is-hover { border-color: var(--text-3); }
@@ -329,6 +330,7 @@ textarea.ui-input { min-height: 96px; padding: var(--space-2) var(--space-3); re
 @media (min-width: 860px) { .ui-nav.is-float .ui-nav-links { margin-inline: auto; } .ui-nav.is-float .ui-nav-right { margin-left: 0; } }
 .ui-nav-bar { position: relative; display: flex; align-items: center; gap: var(--space-6); height: 100%; }
 .ui-nav-links { display: flex; gap: var(--space-6); margin-left: var(--space-4); }
+.ui-nav-login { display: inline-flex; align-items: center; min-height: 44px; }
 .ui-nav-links a, .ui-nav-login { padding: var(--space-3) 0; color: var(--text-2); font-size: var(--text-body-dense); font-weight: 500; letter-spacing: -.006em; text-decoration: none; white-space: nowrap; transition: color var(--dur-hover) ease; }
 .ui-nav-right { display: flex; align-items: center; gap: var(--space-4); margin-left: auto; }
 .ui-nav-cta { white-space: nowrap; transition: background-color var(--dur-ui) ease, border-color var(--dur-ui) ease, color var(--dur-ui) ease, transform 160ms var(--ease-out); }
@@ -385,7 +387,9 @@ textarea.ui-input { min-height: 96px; padding: var(--space-2) var(--space-3); re
   .ui-nav.is-app .ui-nav-bar { flex-wrap: wrap; row-gap: 0; column-gap: var(--space-3); padding-top: var(--space-1); }
   .ui-nav.is-app .ui-nav-tabs { order: 3; flex: 1 0 100%; height: 44px; margin: 0 calc(-1 * var(--space-3)); }
 }
-@media (max-width: 479px) { .ui-nav-me-name { display: none; } }
+@media (max-width: 479px) { .ui-nav-me-name, .ui-nav-espace { display: none; } }
+@media (min-width: 480px) { .ui-menu-espace { display: none; } }
+@media (pointer: coarse) { .ui-nav-me { min-height: 44px; } }
 @media (prefers-reduced-motion: reduce) {
   .ui-nav::before, .ui-nav .ui-nav-panel, .ui-nav .ui-nav-panel.is-open, .ui-nav-menu, .ui-nav-me { transition-duration: 150ms; transition-delay: 0s; }
   .ui-nav .ui-nav-panel, .ui-nav .ui-nav-panel.is-open, .ui-nav-menu:active, .ui-nav-me:active { transform: none; }

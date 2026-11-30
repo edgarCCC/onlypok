@@ -12,9 +12,10 @@
 .au-labelrow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .au-link { color: var(--brand-text); font-weight: 500; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: .2em; }
 .au-quiet { color: var(--text-2); font-size: var(--text-label); text-decoration: none; }
+.au-quiet { display: inline-flex; align-items: center; min-height: 44px; }
 .au-pw { position: relative; }
 .au-pw .ui-input { padding-right: 44px; }
-.au-pw-btn { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 40px; padding: 0; background: none; border: 0; border-radius: var(--radius-control); color: var(--text-3); cursor: pointer; }
+.au-pw-btn { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 100%; min-height: 40px; padding: 0; background: none; border: 0; border-radius: var(--radius-control); color: var(--text-3); cursor: pointer; }
 .au-submit { width: 100%; }
 .au-inline { display: flex; gap: var(--space-2); }
 .au-inline .ui-input { flex: 1; min-width: 0; }

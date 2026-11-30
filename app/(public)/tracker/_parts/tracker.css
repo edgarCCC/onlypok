@@ -3,7 +3,7 @@
 .tk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
 .tk-tabs { display: flex; gap: var(--space-6); margin-top: var(--space-4); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
 .tk-tabs::-webkit-scrollbar { display: none; }
-.tk-tab { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; min-height: 44px; color: var(--text-2); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--dur-hover) ease; }
+.tk-tab { position: relative; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; color: var(--text-2); font-weight: 500; text-decoration: none; white-space: nowrap; transition: color var(--dur-hover) ease; }
 .tk-tab::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); transform: scaleX(0); transition: transform 260ms var(--ease-out); }
 .tk-tab[aria-current] { color: var(--text); font-weight: 600; }
 .tk-tab[aria-current]::after { transform: scaleX(1); }

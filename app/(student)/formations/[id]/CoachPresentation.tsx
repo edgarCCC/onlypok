@@ -68,12 +68,11 @@ export default function CoachPresentation({ coach, typeColor, avgRating, reviewC
               )}
             </div>
             {/* Link to full profile */}
-            <Link href={`/coaches/${coach.id}`} style={{ textDecoration: 'none', width: '100%' }}>
-              <button style={{ width: '100%', padding: '11px', borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 12%, transparent)', color: CREAM, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}
-                onMouseEnter={e => (e.currentTarget.style.background = 'color-mix(in srgb, var(--brand) 10%, transparent)')}
-                onMouseLeave={e => (e.currentTarget.style.background = 'color-mix(in srgb, var(--brand) 6%, transparent)')}>
-                Voir le profil complet
-              </button>
+            <Link href={`/coaches/${coach.id}`}
+              style={{ display: 'block', boxSizing: 'border-box', width: '100%', minHeight: 44, padding: '13px 11px', textAlign: 'center', textDecoration: 'none', borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--brand) 12%, transparent)', color: CREAM, fontSize: 13, fontWeight: 600 }}
+              onMouseEnter={e => (e.currentTarget.style.background = 'color-mix(in srgb, var(--brand) 10%, transparent)')}
+              onMouseLeave={e => (e.currentTarget.style.background = 'color-mix(in srgb, var(--brand) 6%, transparent)')}>
+              Voir le profil complet
             </Link>
             {proofs.length > 0 && (
               <button onClick={onOpenProofModal} style={{ width: '100%', padding: '11px', borderRadius: 10, border: `1px solid color-mix(in srgb, ${typeColor} 25%, transparent)`, background: `color-mix(in srgb, ${typeColor} 6%, transparent)`, color: typeColor, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>

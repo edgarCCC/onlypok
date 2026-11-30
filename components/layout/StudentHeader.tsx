@@ -97,7 +97,7 @@ export default function StudentHeader() {
         </nav>
         <div className="ui-nav-right">
           {(profile?.role === 'coach' || profile?.role === 'admin') && (
-            <Link href="/coach/dashboard" className="ui-nav-login">Espace coach</Link>
+            <Link href="/coach/dashboard" className="ui-nav-login ui-nav-espace">Espace coach</Link>
           )}
           <div ref={accountRef} className="ui-nav-account">
             <button ref={triggerRef} type="button" className="ui-nav-me" aria-label="Menu du compte" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((value) => !value)}>
@@ -117,6 +117,11 @@ export default function StudentHeader() {
                     {uploadError && <p className="ui-field-error" role="alert">{uploadError}</p>}
                   </div>
                 </div>
+                {(profile?.role === 'coach' || profile?.role === 'admin') && (
+                  <Link href="/coach/dashboard" role="menuitem" className="ui-menu-item ui-menu-espace" onClick={() => setOpen(false)}>
+                    Espace coach
+                  </Link>
+                )}
                 {profile?.role === 'student' && (
                   <button type="button" role="menuitem" className="ui-menu-item" onClick={() => { setOpen(false); router.push('/become-coach') }}>
                     <Sparkles size={14} aria-hidden="true" /> Devenir coach

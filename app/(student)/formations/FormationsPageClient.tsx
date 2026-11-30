@@ -193,6 +193,18 @@ export default function FormationsPageClient({
     return () => document.removeEventListener('click', handler)
   }, [])
 
+  /* Échap ferme le menu, la liste de choix ouverte et le fond de la recherche */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setShowMenu(false)
+      setActiveField(null)
+      setIsSearchOverlayOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
   const filtered = formations.filter(f => {
     const v = filters.variant, p = filters.price, d = filters.duration, l = filters.level
     const matchV = !v || f.variant === v
@@ -240,6 +252,12 @@ export default function FormationsPageClient({
           .sform-main { padding-left: 16px !important; padding-right: 16px !important; padding-top: 290px !important; }
           .sform-row-head { flex-wrap: wrap !important; gap: 10px !important; }
           .sform-q-cell { padding: 12px 14px !important; }
+          .sform-help { display: none !important; }
+        }
+        /* Cibles tactiles de 44 px (apple-design, mobile-native) */
+        @media (pointer: coarse) {
+          .sform-header-row :is(a, button) { min-height: 44px; min-width: 44px; }
+          .sform-tabs button { min-height: 44px; }
         }
         .sform-root :is(button, a, input):focus-visible {
           outline: 2px solid var(--brand);
@@ -358,7 +376,7 @@ export default function FormationsPageClient({
                 </Link>
               </>
             ) : null}
-            <button style={{ width: 38, height: 38, borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 3%, transparent)', border: '1px solid var(--forest)', color: SILVER, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.15s' }}
+            <button type="button" aria-label="Aide" className="sform-help" style={{ width: 38, height: 38, borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 3%, transparent)', border: '1px solid var(--forest)', color: SILVER, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', transition: 'all 0.15s' }}
               onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.color = CREAM }}
               onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.color = SILVER }}>
               <HelpCircle size={16} />
@@ -414,6 +432,7 @@ export default function FormationsPageClient({
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                           <input
                             className="sform-q-input"
+                            aria-label={field.label}
                             size={1}
                             value={filters.q ?? ''}
                             onChange={e => { const v = e.target.value; setFilters(prev => ({ ...prev, q: v })) }}
@@ -433,7 +452,7 @@ export default function FormationsPageClient({
                 }
 
                 return (
-                  <div key={field.key} style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
+                  <div key={field.key} style={{ flex: 1, minWidth: 0, position: 'relative', display: 'flex', alignItems: 'center' }}>
                     <button onClick={() => setActiveField(isActive ? null : field.key)} style={{ flex: 1, textAlign: 'left', border: 'none', padding: '12px 26px', cursor: 'pointer', background: isActive ? 'color-mix(in srgb, var(--brand) 8%, transparent)' : 'transparent', borderRadius: 40, transition: 'all 0.2s', width: '100%' }}>
                       <div style={{ fontSize: 10, fontWeight: 800, color: isActive ? CREAM : SILVER, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 3 }}>{field.label}</div>
                       <div style={{ fontSize: 13, color: filters[field.key] ? CREAM : 'var(--text-3)', display: 'flex', alignItems: 'center', gap: 6 }}>

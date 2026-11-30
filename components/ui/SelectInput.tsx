@@ -16,6 +16,7 @@ interface SelectInputProps {
   style?: React.CSSProperties
   selectStyle?: React.CSSProperties
   id?: string
+  ariaLabel?: string
 }
 
 export default function SelectInput({
@@ -27,6 +28,7 @@ export default function SelectInput({
   style,
   selectStyle,
   id,
+  ariaLabel,
 }: SelectInputProps) {
   const [focused, setFocused] = useState(false)
 
@@ -34,6 +36,7 @@ export default function SelectInput({
     <div style={{ position: 'relative', width: '100%', ...style }}>
       <select
         id={id}
+        aria-label={ariaLabel}
         value={value}
         onChange={e => onChange(e.target.value)}
         disabled={disabled}
@@ -46,7 +49,8 @@ export default function SelectInput({
           borderRadius: 10,
           padding: '11px 40px 11px 14px',
           color: value ? 'var(--text)' : 'var(--text-3)',
-          fontSize: 14,
+          fontSize: 16, /* 16 px : iOS ne zoome pas la page au focus */
+          minHeight: 44,
           outline: 'none',
           fontFamily: 'inherit',
           cursor: disabled ? 'not-allowed' : 'pointer',
