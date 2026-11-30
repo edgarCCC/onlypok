@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { formFromProfile, onboardingComplete } from '@/app/(coach)/coach/profile/coach-profile'
+import { sendCoachProfileLiveEmail } from '@/lib/email'
 
 /**
  * POST /api/coach/complete-onboarding — dernière étape de l'inscription coach (N3b).
@@ -52,10 +53,16 @@ export async function POST() {
   }
   if (profile.onboarding_completed === true) return NextResponse.json({ ok: true })
 
-  const { error } = await admin.from('profiles').update({ onboarding_completed: true }).eq('id', user.id).eq('role', 'coach')
+  // not is true : seul l'appel qui fait passer le drapeau à true reçoit une ligne (pas de doublon d'email si deux appels se croisent)
+  const { data: updated, error } = await admin.from('profiles').update({ onboarding_completed: true })
+    .eq('id', user.id).eq('role', 'coach').not('onboarding_completed', 'is', true).select('id')
   if (error) {
     console.error('[coach/complete-onboarding] écriture impossible:', error.code, error.message)
     return NextResponse.json({ error: 'Publication du profil impossible, réessaie' }, { status: 500 })
+  }
+  if ((updated?.length ?? 0) > 0) {
+    sendCoachProfileLiveEmail({ coachId: user.id })
+      .catch((err: unknown) => console.error('[coach/complete-onboarding] email error:', err instanceof Error ? err.message : err))
   }
   return NextResponse.json({ ok: true })
 }

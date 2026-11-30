@@ -3,6 +3,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import { assertAdmin } from '@/lib/assert-admin'
 import { decryptPaymentField } from '@/lib/crypto'
 import { object, readJsonBody, uuid } from '@/lib/validate'
+import { sendCoachSuspendedEmail } from '@/lib/email'
 
 /* Vue admin des profils coachs.
    GET /api/admin/coaches            → liste + compteurs (formations, preuves)
@@ -113,7 +114,12 @@ export async function POST(req: Request) {
     console.error('[admin/coaches] rétrogradation impossible:', result.error.code, result.error.message)
     return NextResponse.json({ error: 'Rétrogradation impossible' }, { status: 500 })
   }
-  if ((result.data?.length ?? 0) === 0) {
+  const demotedNow = (result.data?.length ?? 0) > 0
+  if (demotedNow) {
+    // Une seule fois : un nouvel essai (déjà élève) ne change aucune ligne et ne renvoie rien.
+    sendCoachSuspendedEmail({ coachId: body.data.id })
+      .catch((err: unknown) => console.error('[admin/coaches] email error:', err instanceof Error ? err.message : err))
+  } else {
     // Déjà rétrogradé (nouvel essai après un échec de dépublication) : on continue, sinon 404.
     const { data: current } = await admin.from('profiles').select('role').eq('id', body.data.id).maybeSingle()
     if (current?.role !== 'student') return NextResponse.json({ error: 'Coach introuvable' }, { status: 404 })

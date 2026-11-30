@@ -3,6 +3,7 @@ import type { PostgrestError, SupabaseClient, User } from '@supabase/supabase-js
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import { rateLimit, tooManyRequests } from '@/lib/rate-limit'
 import { boolean, object, optional, readJsonBody } from '@/lib/validate'
+import { sendCoachWelcomeEmail } from '@/lib/email'
 
 /**
  * POST /api/coach/apply — un élève connecté devient coach après avoir accepté
@@ -163,6 +164,10 @@ export async function POST(req: NextRequest) {
   if (!result.updated) {
     return NextResponse.json({ error: 'Ton profil a changé entre-temps, recharge la page' }, { status: 409 })
   }
+
+  // Une seule fois : seul l'appel dont l'UPDATE conditionnel a changé la ligne arrive ici.
+  sendCoachWelcomeEmail({ coachId: user.id })
+    .catch((err: unknown) => console.error('[coach/apply] email error:', err instanceof Error ? err.message : err))
 
   return NextResponse.json({ ok: true, role: 'coach', alreadyCoach: false, termsRecorded })
 }

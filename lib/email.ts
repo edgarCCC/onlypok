@@ -2,6 +2,8 @@ import { Resend } from 'resend'
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import { COACH_APPROVAL_HOURS, DEFAULT_COACH_TIMEZONE } from '@/lib/timezone'
 import { getAppUrl } from '@/lib/app-origin'
+import { CONTACT_EMAIL } from '@/lib/constants'
+import { ONBOARDING_STEPS } from '@/app/(coach)/coach/profile/coach-profile'
 
 /* Expéditeur de test Resend (fonctionne sans domaine vérifié, vers le compte
    propriétaire uniquement). Définir EMAIL_FROM une fois le domaine vérifié. */
@@ -19,6 +21,7 @@ function getFrom(): string {
 type EmailType =
   | 'coach_new_booking' | 'student_booking_accepted' | 'student_booking_declined'
   | 'coach_slot_proposed' | 'student_slot_proposed' | 'coach_proof_reviewed' | 'admin_alert' | 'session_reminder'
+  | 'coach_welcome' | 'coach_profile_live' | 'coach_suspended'
 
 let resendClient: Resend | null = null
 function getResend(type: EmailType): Resend | null {
@@ -553,13 +556,87 @@ export async function sendCoachProofReviewedEmail({
 }
 
 /* ─────────────────────────────────────────────────────────── */
+/* 6 bis. Coach — parcours : bienvenue, profil en ligne, suspension */
+/* ─────────────────────────────────────────────────────────── */
+function eyebrow(text: string) {
+  return `<p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">${text}</p>`
+}
+function title(text: string) {
+  return `<h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">${text}</h1>`
+}
+function paragraph(text: string) {
+  return `<p style="font-size:14px;color:#2B2F26;margin-bottom:16px;line-height:1.55;">${text}</p>`
+}
+
+/* Envoyé par POST /api/coach/apply quand le rôle coach vient d'être accordé. */
+export async function sendCoachWelcomeEmail({ coachId }: { coachId: string }) {
+  const email = await getUserEmail(coachId, 'coach_welcome')
+  if (!email) return
+
+  const steps = ONBOARDING_STEPS
+    .map(({ title: step, lead }, i) => `<tr><td style="font-size:13px;color:#5F6357;padding:4px 12px 4px 0;vertical-align:top;">${i + 1}</td><td style="font-size:14px;color:#11140A;padding:4px 0;"><strong>${step}</strong><br/><span style="font-size:12px;color:#5F6357;">${lead}</span></td></tr>`)
+    .join('')
+
+  const html = shell(`
+    ${eyebrow('Espace coach')}
+    ${title('Bienvenue parmi les coachs OnlyPok')}
+    ${paragraph('Ton espace coach est activé. Il te reste quatre étapes avant que ton profil apparaisse dans l\'annuaire :')}
+    <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
+      ${steps}
+    </table>
+    ${cta('Terminer mon inscription →', `${getAppUrl()}/coach/onboarding`)}
+  `)
+
+  await sendEmail('coach_welcome', { to: email, subject: 'Bienvenue sur OnlyPok : termine ton inscription coach', html })
+}
+
+/* Envoyé par POST /api/coach/complete-onboarding quand onboarding_completed passe à true. */
+export async function sendCoachProfileLiveEmail({ coachId }: { coachId: string }) {
+  const email = await getUserEmail(coachId, 'coach_profile_live')
+  if (!email) return
+
+  const appUrl = getAppUrl()
+  const html = shell(`
+    ${eyebrow('Profil publié')}
+    ${title('Ton profil est en ligne')}
+    ${paragraph('Ton inscription est terminée : ton profil est maintenant visible dans l\'annuaire des coachs. Les élèves peuvent te découvrir et réserver tes contenus.')}
+    ${cta('Voir ma page publique →', `${appUrl}/coaches/${encodeURIComponent(coachId)}`)}
+    &nbsp;&nbsp;
+    ${cta('Mon tableau de bord →', `${appUrl}/coach/dashboard`)}
+  `)
+
+  await sendEmail('coach_profile_live', { to: email, subject: 'Ton profil coach est en ligne', html })
+}
+
+/* Envoyé par POST /api/admin/coaches après la rétrogradation. Pas de mailto tant que
+   CONTACT_EMAIL est un gabarit ([À COMPLÉTER]). */
+export async function sendCoachSuspendedEmail({ coachId }: { coachId: string }) {
+  const email = await getUserEmail(coachId, 'coach_suspended')
+  if (!email) return
+
+  const contact = CONTACT_EMAIL.startsWith('[')
+    ? 'contacte le support d\'OnlyPok'
+    : `contacte le support à <a href="mailto:${esc(CONTACT_EMAIL)}">${esc(CONTACT_EMAIL)}</a>`
+
+  const html = shell(`
+    ${eyebrow('Espace coach')}
+    ${title('Ton espace coach est désactivé')}
+    ${paragraph('Ton espace coach a été désactivé par l\'équipe OnlyPok. Ton profil n\'apparaît plus dans l\'annuaire et tes contenus ne sont plus en vente.')}
+    ${paragraph(`Ton compte élève reste actif. Pour toute question, ${contact}.`)}
+  `)
+
+  await sendEmail('coach_suspended', { to: email, subject: 'Ton espace coach OnlyPok est désactivé', html })
+}
+
+/* ─────────────────────────────────────────────────────────── */
 /* 7. Admin — alerte technique (échec webhook, booking perdu)  */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendAdminAlertEmail({ subject, details }: { subject: string; details: Record<string, unknown> }) {
+/* true si l'alerte est partie ; false (journalisé) si ADMIN_ALERT_EMAIL manque ou si Resend échoue. */
+export async function sendAdminAlertEmail({ subject, details }: { subject: string; details: Record<string, unknown> }): Promise<boolean> {
   const to = process.env.ADMIN_ALERT_EMAIL
   if (!to) {
-    console.warn('[email] ADMIN_ALERT_EMAIL absente : alerte non envoyée :', subject)
-    return
+    console.error('[email] ADMIN_ALERT_EMAIL absente : alerte non envoyée :', subject)
+    return false
   }
 
   const rows = Object.entries(details)
@@ -577,5 +654,7 @@ export async function sendAdminAlertEmail({ subject, details }: { subject: strin
     </table>
   `)
 
-  await sendEmail('admin_alert', { to, subject: `🚨 [OnlyPok] ${subject}`, html })
+  const sent = await sendEmail('admin_alert', { to, subject: `🚨 [OnlyPok] ${subject}`, html })
+  if (!sent) console.error('[email] alerte admin non envoyée :', subject)
+  return sent
 }
