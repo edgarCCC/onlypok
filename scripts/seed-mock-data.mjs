@@ -10,6 +10,7 @@
 ──────────────────────────────────────────────────────────────────────────────── */
 import { createClient } from '@supabase/supabase-js'
 import { readFileSync } from 'fs'
+import { uploadMockProof } from './mock-proof-image.mjs'
 
 const env = Object.fromEntries(
   readFileSync(new URL('../.env.local', import.meta.url), 'utf8')
@@ -186,14 +187,15 @@ for (const [i, s] of STUDENTS.entries()) {
 
 /* Preuves validées (stats + longterme) pour les coachs vérifiés */
 for (const c of COACHES.filter(c => c.verified)) {
-  const rows = ['stats', 'longterme'].map((category, i) => ({
+  /* Images hébergées sur Supabase : next/image refuse picsum.photos et la fiche plantait */
+  const rows = await Promise.all(['stats', 'longterme'].map(async (category, i) => ({
     coach_id: coachIds[c.slug],
-    url: thumb(`proof-${c.slug}-${category}`),
+    url: await uploadMockProof(admin, c.slug, category),
     caption: category === 'stats' ? 'Tracker 12 derniers mois' : 'Graph lifetime',
     category,
     order_index: i,
     validation_status: 'approved',
-  }))
+  })))
   const { error } = await admin.from('coach_proofs').insert(rows)
   if (error) throw new Error(`proofs ${c.username}: ${error.message}`)
 }

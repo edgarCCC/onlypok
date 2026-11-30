@@ -3,6 +3,7 @@ import { useState } from 'react'
 import Image from 'next/image'
 import { Zap, ChevronRight } from 'lucide-react'
 import { CREAM, MUTED, SILVER, DIM, CARD, CARD_HOV, BORDER_HOV, AMBER, Stars } from './coachTheme'
+import { coachingPriceText } from '@/lib/fees'
 
 /* ─── Carte coach — neutre et sobre, l'accent est réservé au prix/note (ambre)
    et au CTA (dégradé de marque). Clic n'importe où = ouverture du panneau. ─── */
@@ -53,7 +54,7 @@ export default function CoachCard({ coach, onOpen }: { coach: any; onOpen: () =>
         </div>
         {hourlyRate && (
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 17, fontWeight: 800, color: AMBER, lineHeight: 1, letterSpacing: '-0.5px' }}>{hourlyRate}€</div>
+            <div style={{ fontSize: 17, fontWeight: 800, color: AMBER, lineHeight: 1, letterSpacing: '-0.5px' }}>{coachingPriceText(hourlyRate)}€</div>
             <div style={{ fontSize: 10, color: SILVER, marginTop: 3 }}>/ heure</div>
           </div>
         )}

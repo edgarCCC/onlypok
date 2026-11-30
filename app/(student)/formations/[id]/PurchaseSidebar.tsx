@@ -1,6 +1,7 @@
 'use client'
 import { BookOpen, PlayCircle, Clock, Zap, MessageSquare, Shield, CheckCircle, X, Loader2, Calendar } from 'lucide-react'
 import { CREAM, SILVER } from './shared'
+import { coachingPrice, coachingPriceText, priceText } from '@/lib/fees'
 
 /* ─── Feature row ──────────────────────────────────────────────────────────── */
 export function Feature({ icon, label, color }: { icon: React.ReactNode, label: string, color?: string }) {
@@ -121,11 +122,11 @@ export default function PurchaseSidebar({ formation, contentType, typeColor, pac
                   <span style={{ fontSize: 11, fontWeight: 600, color: SILVER, textTransform: 'uppercase', letterSpacing: '0.08em' }}>{currentPack?.label}</span>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-                  <span style={{ fontSize: 38, fontWeight: 600, color: 'var(--accent-text)', letterSpacing: '-1.5px', lineHeight: 1 }}>{currentPack ? currentPack.price : ''}</span>
+                  <span style={{ fontSize: 38, fontWeight: 600, color: 'var(--accent-text)', letterSpacing: '-1.5px', lineHeight: 1 }}>{currentPack ? coachingPriceText(currentPack.price) : ''}</span>
                   <span style={{ fontSize: 18, fontWeight: 600, color: 'var(--accent-text)' }}>€</span>
                   <span style={{ fontSize: 13, color: 'var(--text-3)', marginLeft: 2 }}>/ {currentPack?.hours}h</span>
                 </div>
-                {currentPack?.hours > 0 && <p style={{ fontSize: 12, color: 'var(--text-3)', margin: '6px 0 0' }}>soit {Math.round(currentPack.price / currentPack.hours)}€/h</p>}
+                {currentPack?.hours > 0 && <p style={{ fontSize: 12, color: 'var(--text-3)', margin: '6px 0 0' }}>soit {Math.round(coachingPrice(Number(currentPack.price)) / currentPack.hours)}€/h</p>}
               </div>
             </>
           )}
@@ -189,7 +190,7 @@ export default function PurchaseSidebar({ formation, contentType, typeColor, pac
             }}
               onMouseEnter={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = `color-mix(in srgb, ${typeColor} 19%, transparent)`; b.style.boxShadow = 'none'; b.style.transform = 'translateY(-1px)' }}
               onMouseLeave={e => { const b = e.currentTarget as HTMLButtonElement; b.style.background = `color-mix(in srgb, ${typeColor} 9%, transparent)`; b.style.boxShadow = 'none'; b.style.transform = 'translateY(0)' }}>
-              Racheter — {effectivePrice}€ →
+              Racheter — {priceText(effectivePrice)}€ →
             </button>
           )}
 
@@ -217,7 +218,7 @@ export default function PurchaseSidebar({ formation, contentType, typeColor, pac
                 b.style.boxShadow = 'none'
                 b.style.transform = 'translateY(0)'
               }}>
-              Acheter{effectivePrice > 0 ? ` — ${effectivePrice}€` : ''} · planifier plus tard →
+              Acheter{effectivePrice > 0 ? ` — ${priceText(effectivePrice)}€` : ''} · planifier plus tard →
             </button>
           )}
 

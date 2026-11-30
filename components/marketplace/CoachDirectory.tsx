@@ -5,6 +5,7 @@ import CoachCard from './CoachCard'
 import CoachRow from './CoachRow'
 import CoachSlidePanel from './CoachSlidePanel'
 import { CREAM, MUTED, SILVER, DIM, CARD, VARIANTS_LIST } from './coachTheme'
+import { coachingPrice } from '@/lib/fees'
 
 /* Budgets du header marketplace (onglet Coachs) → bornes de tarif horaire */
 const HEADER_BUDGET_RANGES: Record<string, [number, number]> = {
@@ -44,7 +45,7 @@ export default function CoachDirectory({
         || (c.bio ?? '').toLowerCase().includes(q)
       const matchVariant = !headerVariant || (c.variants ?? []).includes(headerVariant)
       const matchBudget = !budgetRange || (
-        (c.hourly_rate ?? 0) >= budgetRange[0] && (c.hourly_rate ?? 0) <= budgetRange[1]
+        Math.round(coachingPrice(c.hourly_rate ?? 0)) >= budgetRange[0] && Math.round(coachingPrice(c.hourly_rate ?? 0)) <= budgetRange[1]
       )
       return matchSearch && matchVariant && matchBudget
     })

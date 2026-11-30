@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState } from 'react'
+import { priceText, publicPrice } from '@/lib/fees'
 
 type Formation = {
   id: string
@@ -139,7 +140,7 @@ export default function FormationCard({
           background: isFree ? 'var(--forest)' : 'var(--accent)',
           padding: '2px 8px', borderRadius: 99,
         }}>
-          {isFree ? 'Gratuit' : `${f.price}€`}
+          {isFree ? 'Gratuit' : `${priceText(publicPrice(f.content_type, f.price))}€`}
         </span>
       </div>
 
@@ -303,7 +304,7 @@ function CoachingCard({ f, unverified = false }: { f: Formation; unverified?: bo
               : initials}
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: 15, fontWeight: 800, color: AMBER, lineHeight: 1, letterSpacing: '-0.5px' }}>{f.price}€</div>
+            <div style={{ fontSize: 15, fontWeight: 800, color: AMBER, lineHeight: 1, letterSpacing: '-0.5px' }}>{priceText(publicPrice(f.content_type, f.price))}€</div>
             <div style={{ fontSize: 9, color: 'var(--text-3)', marginTop: 2 }}>coaching</div>
           </div>
         </div>

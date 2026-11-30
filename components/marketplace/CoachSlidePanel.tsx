@@ -7,6 +7,7 @@ import {
   X, ChevronRight, Award, Users, TrendingUp, BookOpen,
 } from 'lucide-react'
 import { CREAM, MUTED, SILVER, DIM, AMBER, Stars } from './coachTheme'
+import { coachingPriceText } from '@/lib/fees'
 
 /* ─── Panneau latéral coach — détail + offres cliquables + CTA réservation ────
    Parcours express type Airbnb : chaque offre mène directement à la page de
@@ -243,7 +244,7 @@ export default function CoachSlidePanel({ coach, onClose }: { coach: any; onClos
                     </div>
                     <div style={{ textAlign: 'right', flexShrink: 0 }}>
                       <div style={{ fontSize: 17, fontWeight: 800, color: AMBER, letterSpacing: '-0.5px' }}>
-                        {pkg.price ?? '—'}€
+                        {coachingPriceText(pkg.price)}€
                       </div>
                       {pkg.duration && (
                         <div style={{ fontSize: 9, color: SILVER }}>/ {pkg.duration}</div>
@@ -271,7 +272,7 @@ export default function CoachSlidePanel({ coach, onClose }: { coach: any; onClos
                   </div>
                 </div>
                 <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: AMBER, letterSpacing: '-0.8px' }}>{hourlyRate}€</div>
+                  <div style={{ fontSize: 22, fontWeight: 800, color: AMBER, letterSpacing: '-0.8px' }}>{coachingPriceText(hourlyRate)}€</div>
                   <div style={{ fontSize: 10, color: SILVER }}>/ heure</div>
                 </div>
                 <ChevronRight size={15} color={SILVER} className="coach-offer-chevron" style={{ flexShrink: 0, transition: 'transform 0.15s ease, color 0.15s ease' }} />

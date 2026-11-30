@@ -53,6 +53,13 @@ if (files?.length) {
   console.log(`avatars supprimés : ${files.length}`)
 }
 
+/* Images de preuves stockées sous coach-proofs/mock/ (scripts/mock-proof-image.mjs) */
+const { data: proofFiles } = await admin.storage.from('coach-proofs').list('mock', { limit: 200 })
+if (proofFiles?.length) {
+  await admin.storage.from('coach-proofs').remove(proofFiles.map(f => `mock/${f.name}`))
+  console.log(`images de preuves supprimées : ${proofFiles.length}`)
+}
+
 const { error: pErr } = await admin.from('profiles').delete().in('id', ids)
 if (pErr) console.warn(`profiles : ${pErr.message}`)
 

@@ -23,6 +23,7 @@ import ScheduleCalendar from './ScheduleCalendar'
 import PurchaseSidebar, { CreditConfirmModal } from './PurchaseSidebar'
 import ReviewSection, { ReviewModal, reviewInsertErrorMessage } from './ReviewSection'
 import CoachPresentation from './CoachPresentation'
+import { coachingPrice, priceText } from '@/lib/fees'
 
 function HighlightRow({ icon, title, desc }: { icon: React.ReactNode; title: string; desc: string }) {
   return (
@@ -269,7 +270,7 @@ export default function FormationDetailClient({
   const fichePath = `/formations/${id}${query ? `?${query}` : ''}`
 
   /* CTA — for coaching, prices live in packs, not formation.price (which is always 0) */
-  const coachingPackPrice = currentPack ? Number(currentPack.price) : 0
+  const coachingPackPrice = currentPack ? coachingPrice(Number(currentPack.price)) : 0 // montant débité, frais compris
   const isCoachingPaid = contentType === 'coaching' && packs.some((p: any) => Number(p.price) > 0)
   const effectivePrice = contentType === 'coaching'
     ? coachingPackPrice
@@ -287,9 +288,9 @@ export default function FormationDetailClient({
     : effectivePrice === 0 ? (isVisitor ? 'Créer un compte gratuit' : 'Accéder gratuitement')
     : contentType === 'coaching'
       ? calSelSlot
-        ? `Réserver · ${slotLabel} — ${effectivePrice}€`
+        ? `Réserver · ${slotLabel} — ${priceText(effectivePrice)}€`
         : 'Sélectionne un créneau ↓'
-      : `Acheter — ${effectivePrice}€`
+      : `Acheter — ${priceText(effectivePrice)}€`
 
   const ctaDisabled = paying || (needsSlot && !calSelSlot)
 
@@ -588,7 +589,7 @@ export default function FormationDetailClient({
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.min(packs.length, 3)}, 1fr)`, gap: 12 }}>
                 {packs.map((pack: any, i: number) => {
-                  const displayPrice = pack.price
+                  const displayPrice = coachingPrice(Number(pack.price))
                   return (
                     <div key={i} onClick={() => setSelectedPack(i)}
                       style={{ background: selectedPack === i ? `color-mix(in srgb, ${typeColor} 7%, transparent)` : 'color-mix(in srgb, var(--brand) 3%, transparent)', border: `1px solid ${selectedPack === i ? `color-mix(in srgb, ${typeColor} 31%, transparent)` : 'color-mix(in srgb, var(--brand) 8%, transparent)'}`, borderRadius: 14, padding: '20px', cursor: 'pointer', transition: 'all 0.2s' }}>
@@ -597,7 +598,7 @@ export default function FormationDetailClient({
                         {selectedPack === i && <Check size={14} color={typeColor} />}
                       </div>
                       <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 4 }}>
-                        <span style={{ fontSize: 22, fontWeight: 800, color: selectedPack === i ? typeColor : CREAM }}>{displayPrice}€</span>
+                        <span style={{ fontSize: 22, fontWeight: 800, color: selectedPack === i ? typeColor : CREAM }}>{priceText(displayPrice)}€</span>
                       </div>
                       <div style={{ fontSize: 11, color: SILVER, marginBottom: 8 }}>{pack.hours}h · {pack.hours > 0 && displayPrice > 0 ? Math.round(displayPrice / pack.hours) + '€/h' : ''}</div>
                       {pack.desc && <p style={{ fontSize: 12, color: SILVER, lineHeight: 1.5, margin: 0 }}>{pack.desc}</p>}

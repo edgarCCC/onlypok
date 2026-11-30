@@ -5,6 +5,7 @@ import {
   Search, Star, BookOpen, Clock, Flame, X, ChevronRight,
   Award, Users, TrendingUp, Package,
 } from 'lucide-react'
+import { coachingPrice, coachingPriceText } from '@/lib/fees'
 
 // ─── Design tokens ────────────────────────────────────────────────────────────
 const BG       = 'var(--bg)'
@@ -142,7 +143,7 @@ function CoachCard({ coach, onOpen }: { coach: any; onOpen: () => void }) {
               background: `color-mix(in srgb, ${color} 7%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 19%, transparent)`,
               textAlign: 'right',
             }}>
-              <div style={{ fontSize: 16, fontWeight: 800, color, lineHeight: 1, letterSpacing: '-0.5px' }}>€{hourlyRate}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color, lineHeight: 1, letterSpacing: '-0.5px' }}>€{coachingPriceText(hourlyRate)}</div>
               <div style={{ fontSize: 9, color: SILVER, marginTop: 1 }}>/&nbsp;heure</div>
             </div>
           )}
@@ -427,7 +428,7 @@ function SlidePanel({ coach, onClose }: { coach: any; onClose: () => void }) {
                       <span style={{ fontSize: 14, fontWeight: 700, color: CREAM }}>{pkg.name ?? pkg.label ?? `Pack ${i + 1}`}</span>
                       <div style={{ textAlign: 'right' }}>
                         <span style={{ fontSize: 18, fontWeight: 800, color, letterSpacing: '-0.5px' }}>
-                          {pkg.price ?? '—'}€
+                          {coachingPriceText(pkg.price)}€
                         </span>
                         {pkg.duration && (
                           <div style={{ fontSize: 9, color: SILVER }}>/ {pkg.duration}</div>
@@ -453,7 +454,7 @@ function SlidePanel({ coach, onClose }: { coach: any; onClose: () => void }) {
                   <div style={{ fontSize: 12, color: MUTED }}>Contacte le coach pour réserver</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: 24, fontWeight: 600, color, letterSpacing: '-0.8px' }}>€{hourlyRate}</div>
+                  <div style={{ fontSize: 24, fontWeight: 600, color, letterSpacing: '-0.8px' }}>€{coachingPriceText(hourlyRate)}</div>
                   <div style={{ fontSize: 10, color: SILVER }}>/&nbsp;heure</div>
                 </div>
               </div>
@@ -616,7 +617,7 @@ export default function CoachesClient({ initialCoaches }: { initialCoaches: any[
     const matchVariant  = selectedVariants.length === 0 || selectedVariants.some(v => (c.variants ?? []).includes(v))
     const matchMode     = !selectedMode || c.coaching_mode === selectedMode
     const matchPrice    = selectedPrices.length === 0 || selectedPrices.some(i => {
-      const rate = c.hourly_rate ?? 0
+      const rate = Math.round(coachingPrice(c.hourly_rate ?? 0)) // le filtre porte sur le prix affiché, frais compris
       return rate >= PRICE_OPTS[i].min && rate <= PRICE_OPTS[i].max
     })
     return matchSearch && matchVariant && matchMode && matchPrice

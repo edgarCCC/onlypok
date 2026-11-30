@@ -12,6 +12,8 @@ import {
 } from 'lucide-react'
 import FourAcesLoader from '@/components/FourAcesLoader'
 import RoleHeader from '@/components/layout/RoleHeader'
+import { useUser } from '@/hooks/useUser'
+import { coachingPrice, coachingPriceText, priceText, publicPrice } from '@/lib/fees'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
@@ -65,7 +67,7 @@ function ContentLink({ f, cardColor, icon }: { f: Formation; cardColor: string; 
       </div>
       <div style={{ flex: 1, minWidth: 0 }}>
         <p style={{ fontSize: 13, fontWeight: 600, color: CREAM, margin: '0 0 3px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.title}</p>
-        <span style={{ fontSize: 12, fontWeight: 700, color: f.price > 0 ? 'var(--accent-text)' : 'var(--gain)' }}>{f.price > 0 ? `${f.price}€` : 'Gratuit'}</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: f.price > 0 ? 'var(--accent-text)' : 'var(--gain)' }}>{f.price > 0 ? `${priceText(publicPrice(f.content_type, f.price))}€` : 'Gratuit'}</span>
       </div>
       <ChevronDown size={14} color={'var(--text-3)'} style={{ transform: 'rotate(-90deg)', flexShrink: 0 }} />
     </Link>
@@ -89,12 +91,13 @@ type Coach = {
   advantages: string[] | null; target_players: string[] | null
   rooms: string[] | null
 }
-type Review = { rating: number; comment: string | null; created_at: string; student: { username: string | null; avatar_url: string | null } | null }
+type Review = { rating: number; comment: string | null; created_at: string; coach_reply: string | null; student: { username: string | null; avatar_url: string | null } | null }
 type Formation = { id: string; title: string; price: number; content_type: string | null; thumbnail_url: string | null }
 
 export default function CoachProfilePage() {
   const params  = useParams<{ id: string }>()
   const router  = useRouter()
+  const { user: viewer } = useUser()
   const supabase = useMemo(() => createClient(), [])
 
   const [coach,         setCoach]         = useState<Coach | null>(null)
@@ -113,7 +116,7 @@ export default function CoachProfilePage() {
         .select('id, username, avatar_url, bio, vision, variants, is_pro, years_experience, hourly_rate, coaching_mode, coaching_packages, advantages, target_players, rooms')
         .eq('id', id).eq('role', 'coach').single(),
       supabase.from('reviews')
-        .select('rating, comment, created_at, student:profiles!student_id(username, avatar_url)')
+        .select('rating, comment, created_at, coach_reply, student:profiles!student_id(username, avatar_url)')
         .eq('coach_id', id).order('created_at', { ascending: false }),
       supabase.from('formations')
         .select('id, title, price, content_type, thumbnail_url')
@@ -131,6 +134,13 @@ export default function CoachProfilePage() {
       setLoading(false)
     })
   }, [params.id, supabase, router])
+
+  // Une vue de profil, comptée côté serveur sans rien garder sur le visiteur. Le coach qui regarde sa page n'est pas compté.
+  const coachId = coach?.id
+  useEffect(() => {
+    if (!coachId) return
+    fetch(`/api/coaches/${coachId}/view`, { method: 'POST' }).catch(() => {})
+  }, [coachId])
 
   if (loading) return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -167,16 +177,16 @@ export default function CoachProfilePage() {
   if (coach.hourly_rate) {
     pricingOptions.push({
       label: '1 session',
-      detail: `${coach.hourly_rate}€`,
-      price: coach.hourly_rate,
+      detail: `${coachingPriceText(coach.hourly_rate)}€`,
+      price: coachingPrice(coach.hourly_rate),
       packIndex: null,
     })
   }
   packages.forEach((pkg, i) => {
     pricingOptions.push({
       label: `${pkg.sessions} session${pkg.sessions > 1 ? 's' : ''}${pkg.name ? ` — ${pkg.name}` : ''}`,
-      detail: `${pkg.price}€`,
-      price: pkg.price,
+      detail: `${coachingPriceText(pkg.price)}€`,
+      price: coachingPrice(Number(pkg.price)),
       packIndex: i,
     })
   })
@@ -197,9 +207,20 @@ export default function CoachProfilePage() {
       <RoleHeader />
 
       <div style={{ position: 'relative', zIndex: 1, maxWidth: 1000, margin: '0 auto', padding: 'var(--space-4) 28px 100px' }}>
+{viewer?.id === coach.id ? (
+          /* Le coach regarde sa propre page : un bandeau pour revenir à son espace, plutôt qu'un « Retour » qui ne mène nulle part dans un nouvel onglet */
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-2) var(--space-4)', padding: 'var(--space-3) var(--space-4)', marginBottom: 'var(--space-4)', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 'var(--radius-card)' }}>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-2)' }}>C’est ta page publique, telle que la voient les élèves.</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--space-2)' }}>
+              <Link href="/coach/profile" className="ui-btn ui-btn-secondary ui-btn-sm">Modifier mon profil</Link>
+              <Link href="/coach/dashboard" className="ui-btn ui-btn-primary ui-btn-sm"><ArrowLeft size={13} aria-hidden="true" /> Retour à mon espace</Link>
+            </div>
+          </div>
+        ) : (
         <button type="button" onClick={() => router.back()} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: SILVER, background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 500, padding: 'var(--space-2) 0', marginBottom: 'var(--space-2)' }}>
           <ArrowLeft size={13} aria-hidden="true" /> Retour
         </button>
+        )}
 
         {/* ── Hero card ────────────────────────────────────────────────── */}
         <div style={{ background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 20, overflow: 'visible', marginBottom: 24, position: 'relative' }}>
@@ -241,7 +262,7 @@ export default function CoachProfilePage() {
                 )}
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, fontSize: 13, color: SILVER }}>
                   {coach.years_experience && <span><Clock size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />{coach.years_experience} an{coach.years_experience > 1 ? 's' : ''} d'expérience</span>}
-                  {coach.hourly_rate && <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>{coach.hourly_rate}€<span style={{ color: SILVER, fontWeight: 400 }}>/h</span></span>}
+                  {coach.hourly_rate && <span style={{ color: 'var(--accent-text)', fontWeight: 700 }}>{coachingPriceText(coach.hourly_rate)}€<span style={{ color: SILVER, fontWeight: 400 }}>/h</span></span>}
                 </div>
 
                 {/* Trust stats */}
@@ -412,6 +433,12 @@ export default function CoachProfilePage() {
                         </span>
                       </div>
                       {r.comment && <p style={{ fontSize: 13, color: 'var(--text-2)', lineHeight: 1.65, margin: 0 }}>{r.comment}</p>}
+                      {r.coach_reply && (
+                        <div style={{ marginTop: 10, padding: '10px 12px', background: 'var(--surface-2)', borderRadius: 10 }}>
+                          <p style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--text-3)', margin: '0 0 4px' }}>Réponse de {coach.username ?? 'ton coach'}</p>
+                          <p style={{ fontSize: 13, color: 'var(--text)', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{r.coach_reply}</p>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -432,7 +459,7 @@ export default function CoachProfilePage() {
                       <span style={{ fontSize: 13, fontWeight: 600, color: CREAM, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {coach.username} — {f.title}
                       </span>
-                      <span style={{ fontSize: 13, fontWeight: 800, color: f.price > 0 ? 'var(--accent-text)' : 'var(--gain)', flexShrink: 0, marginLeft: 10 }}>{f.price > 0 ? `${f.price}€` : 'Gratuit'}</span>
+                      <span style={{ fontSize: 13, fontWeight: 800, color: f.price > 0 ? 'var(--accent-text)' : 'var(--gain)', flexShrink: 0, marginLeft: 10 }}>{f.price > 0 ? `${priceText(publicPrice(f.content_type, f.price))}€` : 'Gratuit'}</span>
                     </Link>
                   ))}
                 </div>
@@ -447,7 +474,7 @@ export default function CoachProfilePage() {
                 {/* Prix affiché (option sélectionnée) */}
                 <div style={{ textAlign: 'center', padding: '4px 0 18px' }}>
                   <div style={{ fontSize: 46, fontWeight: 700, color: 'var(--accent-text)', letterSpacing: '-2px', lineHeight: 1 }}>
-                    {pricingOptions[selectedPkgIdx]?.price ?? 0}€
+                    {priceText(pricingOptions[selectedPkgIdx]?.price ?? 0)}€
                   </div>
                   <div style={{ fontSize: 12, color: SILVER, marginTop: 6 }}>
                     {pricingOptions[selectedPkgIdx]?.label}

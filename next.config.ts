@@ -13,7 +13,8 @@ const DEV_EVAL = process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : '';
 
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${DEV_EVAL} https://js.stripe.com https://va.vercel-scripts.com${VERCEL_LIVE}`,
+  // www.youtube.com : l'API du lecteur YouTube (iframe_api), dont l'aperçu de 60 s des vidéos payantes a besoin pour se couper (VideoPreview.tsx).
+  `script-src 'self' 'unsafe-inline'${DEV_EVAL} https://js.stripe.com https://va.vercel-scripts.com https://www.youtube.com${VERCEL_LIVE}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://*.supabase.co https://img.youtube.com https://i.ytimg.com",
   "font-src 'self' data:",
