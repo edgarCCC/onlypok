@@ -85,6 +85,13 @@ test.describe('Tracker : Winamax', () => {
     expect(won('You won 33.83€ + Ticket 125€ + Bounty 7.79€')).toEqual([33.83, 7.79])
   })
 
+  test('rebuys et add-ons s’ajoutent au buy-in', () => {
+    const [entry] = parseWinamaxSummaries(summary('5', 'Rebuy cost : 4.50€ + 0.50€\nAddon cost : 4.50€ + 0.50€\nYour rebuys : 2\nYour addons : 1\nYou finished in 40th place', 'W SERIES - REBUY'))
+    expect(entry.buyIn).toEqual({ prize: 18, bounty: 0, rake: 2, total: 20 })
+    const [none] = parseWinamaxSummaries(summary('6', 'Rebuy cost : 4.50€ + 0.50€\nYour rebuys : 0\nYour addons : 0', 'W SERIES - REBUY'))
+    expect(none.buyIn.total).toBe(5)
+  })
+
   test('le résumé en français, avec des virgules', () => {
     const text = `Winamax Poker - Résumé de tournoi : Freeroll(77)
 Joueur : Hero Test
@@ -205,6 +212,24 @@ test.describe('Tracker : Betclic', () => {
   test('en Spin, la taille du field est le nombre de sièges', () => {
     const [tournament] = buildBetclicTournaments(parseBetclicHands(betclic({ seats: `${SPIN_SEATS}\nSeat 2: Vilain_B (500) [BTN]`, summaryLines: 'Hero_Test finished 3rd' })))
     expect(tournament).toMatchObject({ format: 'spin_rush', fieldSize: 3, placement: 3, netProfit: -10, speed: 'hyper' })
+  })
+
+  test('une re-entry (même Game ID, deux éliminations) compte deux buy-ins', () => {
+    const mtt = (time: string, summaryLines: string) => betclic({ id: 'RE1', mode: 'Tournament', type: 'REGULAR', name: 'MINI BANGER', buyIn: '5.00', time, seats: MTT_SEATS, summaryLines })
+    const [tournament] = buildBetclicTournaments(parseBetclicHands([mtt('18:43:38', 'Hero_Test finished 149th'), mtt('20:10:00', ''), mtt('22:31:42', 'Hero_Test finished 1st and wins 162.44 EUR')].join('\n------------\n')))
+    expect(tournament).toMatchObject({ placement: 1, prizeWon: 162.44, buyIn: { total: 10 }, netProfit: 152.44 })
+  })
+
+  test('une même main présente dans deux exports ne compte qu’une fois', () => {
+    const one = betclic({ id: 'DUP', mode: 'Tournament', time: '21:00:00', seats: MTT_SEATS, summaryLines: 'Hero_Test finished 40th' })
+    const [tournament] = buildBetclicTournaments([...parseBetclicHands(one), ...parseBetclicHands(one)])
+    expect(tournament).toMatchObject({ hands: 1, buyIn: { total: 10 }, netProfit: -10 })
+  })
+
+  test('des mains après la dernière élimination : entrée en cours, résultat inconnu', () => {
+    const mtt = (time: string, summaryLines: string) => betclic({ id: 'RE2', mode: 'Tournament', buyIn: '5.00', time, seats: MTT_SEATS, summaryLines })
+    const [tournament] = buildBetclicTournaments(parseBetclicHands([mtt('18:00:00', 'Hero_Test finished 300th'), mtt('19:00:00', '')].join('\n------------\n')))
+    expect(tournament).toMatchObject({ placement: null, buyIn: { total: 10 } })
   })
 })
 

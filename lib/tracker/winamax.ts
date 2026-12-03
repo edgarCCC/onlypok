@@ -56,6 +56,18 @@ function readBuyIn(raw: string): BuyIn {
   return { prize, bounty, rake, total: cents(prize + bounty + rake) }
 }
 
+/** Tournois rebuy : « Rebuy cost : 4.50€ + 0.50€ », « Your rebuys : 2 », idem pour les add-ons. Chaque rebuy et add-on s'ajoute au buy-in. */
+function withRebuys(buyIn: BuyIn, lines: readonly string[]): BuyIn {
+  const count = (...labels: string[]) => { const value = parseInt(field(lines, ...labels), 10); return Number.isFinite(value) && value > 0 ? value : 0 }
+  const extras = [
+    { times: count('Your rebuys : '), cost: readBuyIn(field(lines, 'Rebuy cost : ')) },
+    { times: count('Your addons : '), cost: readBuyIn(field(lines, 'Addon cost : ')) },
+  ].filter((extra) => extra.times > 0)
+  if (extras.length === 0) return buyIn
+  const add = (pick: (part: BuyIn) => number) => cents(pick(buyIn) + extras.reduce((sum, extra) => sum + extra.times * pick(extra.cost), 0))
+  return { prize: add((part) => part.prize), bounty: add((part) => part.bounty), rake: add((part) => part.rake), total: add((part) => part.total) }
+}
+
 /** Les dates Winamax sont en UTC, au format 2026/07/01 11:40:44. */
 function readDate(raw: string | undefined): Date | null {
   if (!raw) return null
@@ -114,7 +126,7 @@ export function parseWinamaxSummaries(text: string): WinamaxEntry[] {
       name: header[1].trim(),
       heroName: field(lines, 'Player : ', 'Joueur : '),
       startedAt: readDate(startLine?.match(/\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}/)?.[0]),
-      buyIn: readBuyIn(field(lines, 'Buy-In : ', 'Buy-in : ')),
+      buyIn: withRebuys(readBuyIn(field(lines, 'Buy-In : ', 'Buy-in : ')), lines),
       placement: Number.isFinite(placement) ? placement : null,
       fieldSize: Number.isFinite(fieldSize) && fieldSize > 0 ? fieldSize : null,
       prizePool: amount(field(lines, 'Prizepool : ', 'Prize pool : ', 'Prix total : ', 'Prix total du tournoi : ')),
