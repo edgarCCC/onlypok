@@ -22,6 +22,8 @@ export default function TrackerOverview() {
   const summary = useMemo(() => summarize(inPeriod), [inPeriod])
   const start = periodStart(period, now)
   const curve = start ? bankroll.curve.filter((point) => point.date >= start) : bankroll.curve
+  // Référence de la couleur et des pointillés : la bankroll juste avant la période (le départ pour « Tout »), pas le premier jour affiché
+  const curveBase = start ? (bankroll.curve.filter((point) => point.date < start).at(-1)?.value ?? bankroll.initial) : bankroll.initial
   const cashInPeriod = useMemo(() => sessions.filter((session) => !start || session.date.slice(0, 10) >= start), [sessions, start])
   const cash = useMemo(() => {
     const profit = cashInPeriod.reduce((sum, session) => sum + cashProfit(session), 0)
@@ -60,7 +62,7 @@ export default function TrackerOverview() {
               <div><dt>Dépôts moins retraits</dt><dd>{signedEuro(bankroll.transfers, 0)}</dd></div>
             </dl>
           </div>
-          <LineChart points={curve} baseline={curve[0]?.value ?? bankroll.initial} label="Bankroll" />
+          <LineChart points={curve} baseline={curveBase} label="Bankroll" />
         </div>
       </section>
 
