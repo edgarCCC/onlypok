@@ -7,6 +7,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import FourAcesLoader from '@/components/FourAcesLoader'
+import { ArrowRight, Crosshair, Percent, LineChart } from 'lucide-react'
 import './dashboard.css'
 
 type Booking = {
@@ -19,7 +20,7 @@ type CoachItem = {
   nextSession: Booking | null; pendingCount: number
   lastMessage: { content: string; created_at: string; from_me: boolean } | null
 }
-type FormationItem = { id: string; title: string; content_type: string; totalLessons: number; completedLessons: number }
+type FormationItem = { id: string; title: string; content_type: string; thumbnail_url: string | null; totalLessons: number; completedLessons: number }
 type LessonItem = { lessonId: string; title: string; formationId: string; formationTitle: string; completedAt: string }
 type Todo = { key: string; eyebrow: string; title: string; detail: string; cta: string; href: string }
 
@@ -194,7 +195,7 @@ export default function StudentDashboard() {
           const formation = Array.isArray(row.formation) ? row.formation[0] : row.formation
           if (!formation) return null
           return {
-            id: formation.id, title: formation.title, content_type: formation.content_type,
+            id: formation.id, title: formation.title, content_type: formation.content_type, thumbnail_url: formation.thumbnail_url ?? null,
             totalLessons: (formation.chapters ?? []).flatMap((chapter: any) => chapter.lessons ?? []).length,
             completedLessons: completed.get(formation.id) ?? 0,
           }
@@ -226,15 +227,37 @@ export default function StudentDashboard() {
   const todos = buildTodos(scheduled[0] ?? null, pending, resume)
   const isNew = coaches.length === 0 && courses.length === 0
 
+  const firstName = username ?? ''
+  const doneLessons = courses.reduce((sum, f) => sum + f.completedLessons, 0)
+  const stats = [
+    { label: 'Contenus', value: courses.length },
+    { label: 'Leçons terminées', value: doneLessons },
+    { label: 'Sessions à venir', value: scheduled.length + pending.length },
+  ]
+  const starterTodos: Todo[] = [
+    { key: 'drill', eyebrow: 'Dix minutes', title: 'Un drill de ranges pour commencer', detail: 'Tu joues vingt mains, tu vois tout de suite où tu te trompes.', cta: 'Lancer le drill', href: '/trainer/ranges' },
+    { key: 'catalogue', eyebrow: 'Pour aller plus loin', title: 'Choisis une formation ou un coach', detail: 'Le catalogue se filtre par variante, prix et niveau.', cta: 'Voir le catalogue', href: '/formations' },
+  ]
+  const shownTodos = todos.length > 0 ? todos : starterTodos
+  const [lead, ...others] = shownTodos
+
   return (
     <div className="sd">
       <header className="sd-head">
-        <h1 className="t-title">{greeting()}{username ? ` ${username}` : ''}</h1>
-        <p className="t-2">
+        <span className="sd-pill"><i aria-hidden="true" />Mon espace</span>
+        <h1 className="sd-title">{greeting()}{firstName && <> <span className="sd-accent">{firstName}</span></>}</h1>
+        <p className="sd-sub">
           {scheduled[0]?.scheduled_at
             ? `Prochaine session ${fmtDay(scheduled[0].scheduled_at)} à ${fmtTime(scheduled[0].scheduled_at)}.`
             : isNew ? 'Commence par un exercice, tu verras ensuite ce qui te manque.' : 'Aucune session planifiée pour l’instant.'}
         </p>
+        {!isNew && (
+          <dl className="sd-stats">
+            {stats.map((stat) => (
+              <div key={stat.label} className="sd-stat"><dt>{stat.label}</dt><dd>{stat.value}</dd></div>
+            ))}
+          </dl>
+        )}
       </header>
 
       {loadError && <p className="ui-field-error sd-error" role="alert">Une partie de ton espace n’a pas pu se charger. Recharge la page.</p>}
@@ -242,57 +265,58 @@ export default function StudentDashboard() {
       <div className="sd-grid">
         <div className="sd-main">
           <section aria-labelledby="sd-todo">
-            <h2 id="sd-todo" className="t-caps sd-label">À faire maintenant</h2>
-            {todos.length > 0 ? (
-              <ol className="sd-todos">
-                {todos.map((todo, index) => (
-                  <li key={todo.key} className={index === 0 ? 'sd-todo on-forest' : 'sd-todo'}>
-                    <div className="sd-todo-text">
-                      <p className="sd-todo-eyebrow">{todo.eyebrow}</p>
-                      <p className="t-heading">{todo.title}</p>
-                      <p className="t-2 sd-todo-detail">{todo.detail}</p>
-                    </div>
-                    <Link href={todo.href} className={`ui-btn ${index === 0 ? 'ui-btn-primary' : 'ui-btn-secondary'}`}>{todo.cta}</Link>
+            <h2 id="sd-todo" className="sd-h2">À faire maintenant</h2>
+            <Link href={lead.href} className="sd-lead">
+              <span className="sd-lead-eyebrow">{lead.eyebrow}</span>
+              <span className="sd-lead-title">{lead.title}</span>
+              <span className="sd-lead-detail">{lead.detail}</span>
+              <span className="sd-lead-cta">{lead.cta}<ArrowRight size={16} aria-hidden="true" /></span>
+            </Link>
+            {others.length > 0 && (
+              <ul className="sd-todos">
+                {others.map((todo) => (
+                  <li key={todo.key}>
+                    <Link href={todo.href} className="sd-todo">
+                      <span className="sd-todo-text">
+                        <span className="sd-todo-eyebrow">{todo.eyebrow}</span>
+                        <span className="sd-todo-title">{todo.title}</span>
+                        <span className="sd-todo-detail">{todo.detail}</span>
+                      </span>
+                      <span className="sd-todo-cta">{todo.cta}<ArrowRight size={14} aria-hidden="true" /></span>
+                    </Link>
                   </li>
                 ))}
-              </ol>
-            ) : (
-              <ol className="sd-todos">
-                <li className="sd-todo on-forest">
-                  <div className="sd-todo-text">
-                    <p className="sd-todo-eyebrow">Dix minutes</p>
-                    <p className="t-heading">Un drill de ranges pour commencer</p>
-                    <p className="t-2 sd-todo-detail">Tu joues vingt mains, tu vois tout de suite où tu te trompes.</p>
-                  </div>
-                  <Link href="/trainer/ranges" className="ui-btn ui-btn-primary">Lancer le drill</Link>
-                </li>
-                <li className="sd-todo">
-                  <div className="sd-todo-text">
-                    <p className="sd-todo-eyebrow">Pour aller plus loin</p>
-                    <p className="t-heading">Choisis une formation ou un coach</p>
-                    <p className="t-2 sd-todo-detail">Le catalogue se filtre par variante, prix et niveau.</p>
-                  </div>
-                  <Link href="/formations" className="ui-btn ui-btn-secondary">Voir le catalogue</Link>
-                </li>
-              </ol>
+              </ul>
             )}
           </section>
 
           {courses.length > 0 && (
             <section aria-labelledby="sd-courses" className="sd-section">
               <div className="sd-section-head">
-                <h2 id="sd-courses" className="t-caps sd-label">Mes contenus</h2>
-                <Link href="/formations" className="sd-more">Le catalogue</Link>
+                <h2 id="sd-courses" className="sd-h2">Mes contenus</h2>
+                <Link href="/formations" className="sd-more">Le catalogue<ArrowRight size={14} aria-hidden="true" /></Link>
               </div>
-              <ul className="sd-rows">
+              <ul className="sd-cards">
                 {courses.map((formation) => {
                   const ratio = formation.totalLessons ? formation.completedLessons / formation.totalLessons : 0
                   return (
                     <li key={formation.id}>
-                      <Link href={`/formations/${formation.id}/learn`} className="sd-row">
-                        <span className="sd-row-title">{formation.title}</span>
-                        <span className="sd-progress" aria-hidden="true"><i style={{ transform: `scaleX(${ratio})` }} /></span>
-                        <span className="sd-row-meta">{formation.totalLessons ? `${formation.completedLessons}/${formation.totalLessons}` : 'Vidéo'}</span>
+                      <Link href={`/formations/${formation.id}/learn`} className="sd-card">
+                        <span className="sd-card-media">
+                          {formation.thumbnail_url
+                            ? <Image src={formation.thumbnail_url} alt="" fill sizes="(min-width: 960px) 280px, 50vw" style={{ objectFit: 'cover' }} />
+                            : <span className="sd-card-fallback" aria-hidden="true">{formation.title[0]}</span>}
+                          <span className="sd-card-type">{formation.content_type === 'video' ? 'Vidéo' : 'Formation'}</span>
+                        </span>
+                        <span className="sd-card-body">
+                          <span className="sd-card-title clamp2">{formation.title}</span>
+                          {formation.totalLessons > 0 ? (
+                            <>
+                              <span className="sd-progress" aria-hidden="true"><i style={{ transform: `scaleX(${ratio})` }} /></span>
+                              <span className="sd-card-meta">{formation.completedLessons}/{formation.totalLessons} leçons</span>
+                            </>
+                          ) : <span className="sd-card-meta">Regarder</span>}
+                        </span>
                       </Link>
                     </li>
                   )
@@ -303,7 +327,7 @@ export default function StudentDashboard() {
 
           {lessons.length > 0 && (
             <section aria-labelledby="sd-lessons" className="sd-section">
-              <h2 id="sd-lessons" className="t-caps sd-label">Dernières leçons vues</h2>
+              <h2 id="sd-lessons" className="sd-h2">Dernières leçons vues</h2>
               <ul className="sd-rows">
                 {lessons.slice(0, 5).map((lesson) => (
                   <li key={lesson.lessonId}>
@@ -319,10 +343,10 @@ export default function StudentDashboard() {
         </div>
 
         <aside className="sd-side">
-          <section aria-labelledby="sd-coaches">
+          <section aria-labelledby="sd-coaches" className="sd-panel">
             <div className="sd-section-head">
-              <h2 id="sd-coaches" className="t-caps sd-label">Mes coachs</h2>
-              <Link href="/coaches" className="sd-more">Trouver un coach</Link>
+              <h2 id="sd-coaches" className="sd-h2">Mes coachs</h2>
+              <Link href="/formations?tab=coaching" className="sd-more">Trouver<ArrowRight size={14} aria-hidden="true" /></Link>
             </div>
             {coaches.length > 0 ? (
               <ul className="sd-coaches">
@@ -338,15 +362,15 @@ export default function StudentDashboard() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="t-2 sd-empty">Tes coachs apparaissent ici après ta première session.</p>}
+            ) : <p className="sd-empty">Tes coachs apparaissent ici après ta première session.</p>}
           </section>
 
-          <section aria-labelledby="sd-tools" className="sd-section">
-            <h2 id="sd-tools" className="t-caps sd-label">Outils</h2>
-            <ul className="sd-rows">
-              <li><Link href="/trainer/ranges" className="sd-row"><span className="sd-row-title">Entraîneur de ranges<span className="sd-row-sub">Drill, explorateur</span></span></Link></li>
-              <li><Link href="/trainer/equity" className="sd-row"><span className="sd-row-title">Équité<span className="sd-row-sub">Calcul et estimation</span></span></Link></li>
-              <li><Link href="/tracker" className="sd-row"><span className="sd-row-title">Tracker<span className="sd-row-sub">Bankroll, résultats, stats</span></span></Link></li>
+          <section aria-labelledby="sd-tools" className="sd-panel">
+            <h2 id="sd-tools" className="sd-h2">Outils</h2>
+            <ul className="sd-tools">
+              <li><Link href="/trainer/ranges" className="sd-tool"><span className="sd-tool-icon"><Crosshair size={18} aria-hidden="true" /></span><span className="sd-tool-text">Entraîneur de ranges<span className="sd-row-sub">Drill, explorateur</span></span></Link></li>
+              <li><Link href="/trainer/equity" className="sd-tool"><span className="sd-tool-icon"><Percent size={18} aria-hidden="true" /></span><span className="sd-tool-text">Équité<span className="sd-row-sub">Calcul et estimation</span></span></Link></li>
+              <li><Link href="/tracker" className="sd-tool"><span className="sd-tool-icon"><LineChart size={18} aria-hidden="true" /></span><span className="sd-tool-text">Tracker<span className="sd-row-sub">Bankroll, résultats, stats</span></span></Link></li>
             </ul>
           </section>
         </aside>

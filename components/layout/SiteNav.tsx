@@ -26,6 +26,12 @@ function subscribeScroll(onChange: () => void) {
 const scrollStage = () => (window.scrollY > SCROLL_PAST_HERO ? 2 : window.scrollY > SCROLL_MATERIAL ? 1 : 0)
 const scrollStageOnServer = () => 0
 
+// Session Supabase présente (cookie sb-…-auth-token, lisible côté client) : sans charger Supabase.
+// /login renvoie un compte connecté vers son espace selon son rôle (proxy.ts).
+const noopSubscribe = () => () => {}
+const hasSession = () => /(?:^|; )sb-[^=]+-auth-token(?:\.0)?=/.test(document.cookie)
+const hasSessionOnServer = () => false
+
 function MenuIcon({ open }: { open: boolean }) {
   return (
     <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -36,6 +42,7 @@ function MenuIcon({ open }: { open: boolean }) {
 
 export default function SiteNav({ promoteCta = false, wide = false }: { promoteCta?: boolean; wide?: boolean }) {
   const stage = useSyncExternalStore(subscribeScroll, scrollStage, scrollStageOnServer)
+  const signedIn = useSyncExternalStore(noopSubscribe, hasSession, hasSessionOnServer)
   const [open, setOpen] = useState(false)
   const [finalCtaVisible, setFinalCtaVisible] = useState(false)
   const panelId = useId()
@@ -80,9 +87,15 @@ export default function SiteNav({ promoteCta = false, wide = false }: { promoteC
           {NAV_LINKS.map(({ label, href }) => <Link key={href} href={href}>{label}</Link>)}
         </nav>
         <div className="ui-nav-right">
-          <Link href={LANDING_ROUTES.becomeCoach} className="ui-nav-login ui-nav-coach">Devenir coach</Link>
-          <Link href={LANDING_ROUTES.login} className="ui-nav-login">Se connecter</Link>
-          <Button href={LANDING_ROUTES.register} size="sm" variant={promoteCta && stage === 2 && !finalCtaVisible ? 'primary' : 'secondary'} className="ui-nav-cta">Créer mon compte</Button>
+          {signedIn ? (
+            <Button href={LANDING_ROUTES.login} size="sm" variant="primary" className="ui-nav-cta">Mon espace</Button>
+          ) : (
+            <>
+              <Link href={LANDING_ROUTES.becomeCoach} className="ui-nav-login ui-nav-coach">Devenir coach</Link>
+              <Link href={LANDING_ROUTES.login} className="ui-nav-login">Se connecter</Link>
+              <Button href={LANDING_ROUTES.register} size="sm" variant={promoteCta && stage === 2 && !finalCtaVisible ? 'primary' : 'secondary'} className="ui-nav-cta">Créer mon compte</Button>
+            </>
+          )}
           <button
             ref={buttonRef}
             type="button"
@@ -97,9 +110,15 @@ export default function SiteNav({ promoteCta = false, wide = false }: { promoteC
         </div>
         <nav ref={panelRef} id={panelId} className={cx('ui-nav-panel', open && 'is-open')} aria-label="Menu">
           {NAV_LINKS.map(({ label, href }) => <Link key={href} href={href} onClick={close}>{label}</Link>)}
-          <Link href={LANDING_ROUTES.login} onClick={close}>Se connecter</Link>
-          <Link href={LANDING_ROUTES.register} onClick={close}>Créer mon compte</Link>
-          <Link href={LANDING_ROUTES.becomeCoach} onClick={close}>Devenir coach</Link>
+          {signedIn ? (
+            <Link href={LANDING_ROUTES.login} onClick={close}>Mon espace</Link>
+          ) : (
+            <>
+              <Link href={LANDING_ROUTES.login} onClick={close}>Se connecter</Link>
+              <Link href={LANDING_ROUTES.register} onClick={close}>Créer mon compte</Link>
+              <Link href={LANDING_ROUTES.becomeCoach} onClick={close}>Devenir coach</Link>
+            </>
+          )}
         </nav>
       </div>
     </header>

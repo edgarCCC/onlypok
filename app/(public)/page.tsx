@@ -3,8 +3,8 @@ import LandingPage from '@/components/landing/v2/LandingPage'
 import { getShowcase } from '@/lib/showcase'
 
 /* Landing publique (D4). Composant serveur : quatre requêtes anonymes (lib/showcase.ts), des données déjà prêtes
-   passées aux sections. Les mains du trainer et les donnes d'équité se tirent dans le navigateur, à chaque visite. Un visiteur connecté est redirigé
-   par proxy.ts vers son espace (sauf ?preview=1). Aucun cookie n'est lu : la page est statique, régénérée
+   passées aux sections. Les mains du trainer et les donnes d'équité se tirent dans le navigateur, à chaque visite. Un visiteur connecté la voit aussi,
+   avec « Mon espace » dans la barre. Aucun cookie n'est lu : la page est statique, régénérée
    toutes les 5 minutes, ce qui suffit pour un seuil. */
 export const revalidate = 300
 

@@ -63,10 +63,7 @@ export async function proxy(request: NextRequest) {
 
   const role = profile?.role
 
-  // Connecté sur la landing : vers son espace (D2 §2.1). ?preview=1 laisse voir la landing, pour la recette.
-  if (pathname === '/' && request.nextUrl.searchParams.get('preview') !== '1') {
-    return redirectTo(new URL(homeForRole(role), request.url))
-  }
+  // La landing reste visible connecté (décision d'Edgar du 03/12) : SiteNav y affiche « Mon espace ».
 
   if (isCoachRoute(pathname) && role !== 'coach' && role !== 'admin') {
     return redirectTo(new URL('/formations', request.url))
