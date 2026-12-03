@@ -8,6 +8,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase/client'
 import FourAcesLoader from '@/components/FourAcesLoader'
 import { ArrowRight, Crosshair, Percent, LineChart } from 'lucide-react'
+import { formatTimecode, resumeAt } from '@/lib/video-progress'
 import './dashboard.css'
 
 type Booking = {
@@ -20,7 +21,9 @@ type CoachItem = {
   nextSession: Booking | null; pendingCount: number
   lastMessage: { content: string; created_at: string; from_me: boolean } | null
 }
-type FormationItem = { id: string; title: string; content_type: string; thumbnail_url: string | null; totalLessons: number; completedLessons: number }
+type FormationItem = { id: string; title: string; content_type: string; thumbnail_url: string | null; totalLessons: number; completedLessons: number; videoRatio: number | null; videoDone: boolean }
+/** Dernière vidéo commencée et pas finie : leçon d'une formation, ou vidéo seule (lessonId null). */
+type ResumeItem = { formationId: string; lessonId: string | null; title: string; formationTitle: string; at: number }
 type LessonItem = { lessonId: string; title: string; formationId: string; formationTitle: string; completedAt: string }
 type Todo = { key: string; eyebrow: string; title: string; detail: string; cta: string; href: string }
 
@@ -32,7 +35,7 @@ function greeting() {
 }
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
-const fmtShort = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+const fmtShort = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '')
 
 function timeAgo(iso: string) {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60000)
@@ -41,7 +44,7 @@ function timeAgo(iso: string) {
   return hours < 24 ? `il y a ${hours} h` : fmtShort(iso)
 }
 
-function buildTodos(nextSession: Booking | null, pending: Booking[], resume: FormationItem | null): Todo[] {
+function buildTodos(nextSession: Booking | null, pending: Booking[], resume: FormationItem | null, resumeVideo: ResumeItem | null): Todo[] {
   const todos: Todo[] = []
   if (nextSession?.scheduled_at) {
     todos.push({
@@ -64,7 +67,16 @@ function buildTodos(nextSession: Booking | null, pending: Booking[], resume: For
       href: '/schedule',
     })
   }
-  if (resume) {
+  if (resumeVideo) {
+    todos.push({
+      key: 'resume-video',
+      eyebrow: `Reprendre à ${formatTimecode(resumeVideo.at)}`,
+      title: resumeVideo.title,
+      detail: resumeVideo.lessonId ? `${resumeVideo.formationTitle}. Tu reprends là où tu t’étais arrêté.` : 'Tu reprends là où tu t’étais arrêté.',
+      cta: 'Reprendre',
+      href: resumeVideo.lessonId ? `/formations/${resumeVideo.formationId}/learn?lesson=${resumeVideo.lessonId}&play=1` : `/formations/${resumeVideo.formationId}/learn`,
+    })
+  } else if (resume) {
     const left = resume.totalLessons - resume.completedLessons
     todos.push({
       key: 'resume',
@@ -94,6 +106,7 @@ export default function StudentDashboard() {
   const [coaches, setCoaches] = useState<CoachItem[]>([])
   const [formations, setFormations] = useState<FormationItem[]>([])
   const [lessons, setLessons] = useState<LessonItem[]>([])
+  const [resumeVideo, setResumeVideo] = useState<ResumeItem | null>(null)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [loadError, setLoadError] = useState(false)
 
@@ -127,6 +140,7 @@ export default function StudentDashboard() {
           { data: progRows },
           { data: msgRows },
           { data: lessonRows },
+          { data: videoRows },
         ] = await Promise.all([
           supabase.from('profiles').select('username, avatar_url').eq('id', uid).single(),
           supabase.from('bookings')
@@ -151,8 +165,15 @@ export default function StudentDashboard() {
               formation:formations(id, title)`)
             .eq('user_id', uid)
             .eq('completed', true)
-            .order('completed_at', { ascending: false })
+            .order('completed_at', { ascending: false, nullsFirst: false })
             .limit(8),
+          // Positions de lecture (sql/video-progress.sql) : reprise et avancement des vidéos
+          supabase.from('formation_progress')
+            .select(`formation_id, lesson_id, completed, position_seconds, duration_seconds, watched_seconds, updated_at,
+              lesson:formation_lessons(title), formation:formations(title)`)
+            .eq('user_id', uid)
+            .order('updated_at', { ascending: false })
+            .limit(30),
         ])
 
         setUsername(prof?.username ?? null)
@@ -191,6 +212,19 @@ export default function StudentDashboard() {
 
         const completed = new Map<string, number>()
         for (const row of progRows ?? []) completed.set(row.formation_id, (completed.get(row.formation_id) ?? 0) + 1)
+
+        const watchRows = (videoRows ?? []) as any[]
+        const videoOf = new Map<string, any>(watchRows.filter((row) => row.lesson_id === null).map((row) => [row.formation_id, row]))
+        const toResume = watchRows.find((row) => !row.completed && resumeAt(row.position_seconds, row.duration_seconds) > 0)
+        if (toResume) {
+          const lesson = Array.isArray(toResume.lesson) ? toResume.lesson[0] : toResume.lesson
+          const formation = Array.isArray(toResume.formation) ? toResume.formation[0] : toResume.formation
+          setResumeVideo({
+            formationId: toResume.formation_id, lessonId: toResume.lesson_id,
+            title: lesson?.title ?? formation?.title ?? 'Vidéo', formationTitle: formation?.title ?? '',
+            at: resumeAt(toResume.position_seconds, toResume.duration_seconds),
+          })
+        }
         setFormations((pRows ?? []).map((row: any) => {
           const formation = Array.isArray(row.formation) ? row.formation[0] : row.formation
           if (!formation) return null
@@ -198,6 +232,11 @@ export default function StudentDashboard() {
             id: formation.id, title: formation.title, content_type: formation.content_type, thumbnail_url: formation.thumbnail_url ?? null,
             totalLessons: (formation.chapters ?? []).flatMap((chapter: any) => chapter.lessons ?? []).length,
             completedLessons: completed.get(formation.id) ?? 0,
+            videoRatio: (() => {
+              const row = videoOf.get(formation.id)
+              return row?.duration_seconds ? Math.min(1, Number(row.watched_seconds ?? 0) / Number(row.duration_seconds)) : null
+            })(),
+            videoDone: Boolean(videoOf.get(formation.id)?.completed),
           }
         }).filter(Boolean) as FormationItem[])
 
@@ -224,7 +263,7 @@ export default function StudentDashboard() {
   const courses = formations.filter((f) => f.content_type !== 'coaching')
   const inProgress = courses.filter((f) => f.totalLessons > 0 && f.completedLessons < f.totalLessons)
   const resume = [...inProgress].sort((a, b) => b.completedLessons - a.completedLessons)[0] ?? null
-  const todos = buildTodos(scheduled[0] ?? null, pending, resume)
+  const todos = buildTodos(scheduled[0] ?? null, pending, resume, resumeVideo)
   const isNew = coaches.length === 0 && courses.length === 0
 
   const firstName = username ?? ''
@@ -315,7 +354,13 @@ export default function StudentDashboard() {
                               <span className="sd-progress" aria-hidden="true"><i style={{ transform: `scaleX(${ratio})` }} /></span>
                               <span className="sd-card-meta">{formation.completedLessons}/{formation.totalLessons} leçons</span>
                             </>
-                          ) : <span className="sd-card-meta">Regarder</span>}
+                          ) : formation.videoDone ? <span className="sd-card-meta">Vue</span>
+                            : formation.videoRatio ? (
+                              <>
+                                <span className="sd-progress" aria-hidden="true"><i style={{ transform: `scaleX(${formation.videoRatio})` }} /></span>
+                                <span className="sd-card-meta">Regardée à {Math.round(formation.videoRatio * 100)} %</span>
+                              </>
+                            ) : <span className="sd-card-meta">Regarder</span>}
                         </span>
                       </Link>
                     </li>

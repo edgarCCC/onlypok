@@ -12,9 +12,11 @@ import {
 import Link from 'next/link'
 import FourAcesLoader from '@/components/FourAcesLoader'
 import VideoStudio from '@/components/VideoStudio'
-import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
 import { readFormationVideoUrl } from '@/lib/video-columns'
 import { hasActivePurchase } from '@/lib/purchase-access'
+import TrackedVideo, { type TrackedVideoProps } from '@/components/video/TrackedVideo'
+import type { WatchSnapshot } from '@/components/video/useWatchProgress'
+import { formatTimecode, resumeAt, watchedRatio, type Range } from '@/lib/video-progress'
 
 const BG     = 'var(--bg)'
 const SURF   = 'color-mix(in srgb, var(--overlay) 3%, transparent)'
@@ -23,22 +25,28 @@ const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
 const EMER   = 'var(--gain)'
 
-type ProgressRow = { lesson_id: string }
-
-/* Parsing commun (lib/video-url) : gère aussi shorts/embed et conserve le hash Vimeo (?h=). */
-function getEmbedUrl(url: string): { src: string; isNative: boolean } {
-  const parsed = parseVideoUrl(url)
-  if (parsed?.provider === 'youtube') return { src: withEmbedParams(parsed.embedUrl, { rel: '0' }), isNative: false }
-  if (parsed?.provider === 'vimeo') return { src: parsed.embedUrl, isNative: false }
-  return { src: url, isNative: true }
+/* Une ligne de formation_progress (sql/video-progress.sql). lesson_id NULL : la vidéo d'une formation de type « vidéo ». */
+type ProgressRow = {
+  lesson_id: string | null
+  completed: boolean
+  completed_at: string | null
+  position_seconds: number | null
+  duration_seconds: number | null
+  watched_ranges: Range[] | null
+  updated_at: string | null
 }
+const PROGRESS_COLUMNS = 'lesson_id, completed, completed_at, position_seconds, duration_seconds, watched_ranges, updated_at'
+/** Clé d'une ligne : l'id de la leçon, ou l'id de la formation pour une formation de type « vidéo ». */
+const progressKey = (row: Pick<ProgressRow, 'lesson_id'>, formationId: string) => row.lesson_id ?? formationId
 
 /* ── Inline video player ─────────────────────────────────────────────────── */
-function VideoPlayer({ url, thumbnailUrl, onFullscreen }: {
+function VideoPlayer({ url, title, thumbnailUrl, onFullscreen, tracking }: {
   url: string | null
+  title: string
   thumbnailUrl?: string | null
   typeColor: string
   onFullscreen: () => void
+  tracking: Pick<TrackedVideoProps, 'target' | 'initial' | 'startAt' | 'onCompleted' | 'onProgress'>
 }) {
   if (!url) return (
     <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden',
@@ -58,22 +66,11 @@ function VideoPlayer({ url, thumbnailUrl, onFullscreen }: {
     </div>
   )
 
-  const { src, isNative } = getEmbedUrl(url)
-
   return (
     <div style={{ position: 'relative', marginBottom: 20 }}>
-      {isNative ? (
-        <video src={src} controls poster={thumbnailUrl ?? undefined} style={{
-          width: '100%', borderRadius: 12, display: 'block',
-          background: 'var(--bg)', aspectRatio: '16/9',
-        }} />
-      ) : (
-        <div style={{ position: 'relative', paddingBottom: '56.25%', height: 0,
-          borderRadius: 12, overflow: 'hidden', background: 'var(--bg)' }}>
-          <iframe src={src} allow="autoplay; fullscreen; picture-in-picture"
-            allowFullScreen style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 'none' }} />
-        </div>
-      )}
+      <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
+        <TrackedVideo url={url} title={title} poster={thumbnailUrl} {...tracking} />
+      </div>
       <button onClick={onFullscreen} title="Ouvrir VideoStudio"
         style={{ position: 'absolute', bottom: 10, right: 10,
           display: 'flex', alignItems: 'center', gap: 5,
@@ -235,7 +232,7 @@ function LearnInner() {
       const [{ data: f }, { data: ch }] = await Promise.all([
         supabase.from('formations').select('*, coach:profiles(username, avatar_url)').eq('id', id).single(),
         supabase.from('formation_chapters')
-          .select('*, formation_lessons(id, title, video_url, is_free, order_index)')
+          .select('*, formation_lessons(id, title, video_url, pdf_url, is_free, order_index)')
           .eq('formation_id', id).order('order_index'),
       ])
       setFormation(f)
@@ -256,8 +253,8 @@ function LearnInner() {
             return false
           }),
           supabase.from('formation_progress')
-            .select('lesson_id')
-            .eq('formation_id', id).eq('user_id', user.id).eq('completed', true),
+            .select(PROGRESS_COLUMNS)
+            .eq('formation_id', id).eq('user_id', user.id),
         ])
         const purchased = bought || free
         setHasPurchased(purchased)
@@ -275,17 +272,26 @@ function LearnInner() {
             thumbnail_url: f.thumbnail_url ?? null,
             is_free: free,
           })
-          setProgress(prog ?? [])
+          setProgress((prog ?? []) as ProgressRow[])
           setLoading(false)
           return
         }
 
-        const progRows: ProgressRow[] = prog ?? []
+        const progRows = (prog ?? []) as ProgressRow[]
         setProgress(progRows)
 
         const all = sorted.flatMap((c: any) => c.formation_lessons ?? [])
-        const completedIds = progRows.map((p: ProgressRow) => p.lesson_id)
-        const next = nextUnwatched(all, completedIds)
+        const completedIds = progRows.filter(p => p.completed).map(p => progressKey(p, id))
+        /* Leçon d'ouverture : celle demandée (?lesson=, lien « Reprendre » de l'accueil), sinon la dernière
+           commencée et pas finie, sinon la première pas encore vue. */
+        const asked = all.find((l: any) => l.id === searchParams.get('lesson'))
+        const started = [...progRows]
+          .filter(p => p.lesson_id && !p.completed && resumeAt(p.position_seconds, p.duration_seconds) > 0)
+          .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
+          .map(p => all.find((l: any) => l.id === p.lesson_id))
+          .find(Boolean)
+        const next = asked ?? started ?? nextUnwatched(all, completedIds)
+        if (asked?.video_url && searchParams.get('play') === '1') setStudioOpen(true)
         if (next) {
           setCurrentLesson(next)
           const parentChapter = sorted.find((c: any) => c.formation_lessons?.some((l: any) => l.id === next.id))
@@ -297,7 +303,7 @@ function LearnInner() {
       setLoading(false)
     }
     load()
-  }, [id, user, authLoading, supabase, router])
+  }, [id, user, authLoading, supabase, router, searchParams])
 
   /* ── Notes localStorage ───────────────────────────────────────────────── */
   useEffect(() => {
@@ -319,7 +325,12 @@ function LearnInner() {
   }
 
   /* ── Derived ──────────────────────────────────────────────────────────── */
-  const completedIds = useMemo(() => progress.map(p => p.lesson_id), [progress])
+  const completedIds = useMemo(() => progress.filter(p => p.completed).map(p => progressKey(p, id)), [progress, id])
+  const progressOf = useMemo(() => {
+    const byKey = new Map<string, ProgressRow>()
+    progress.forEach(p => byKey.set(progressKey(p, id), p))
+    return (key: string | undefined) => (key ? byKey.get(key) ?? null : null)
+  }, [progress, id])
   const allLessons   = useMemo(() => chapters.flatMap(c => c.formation_lessons ?? []), [chapters])
   const totalLessons = allLessons.length
   const doneLessons  = completedIds.length
@@ -334,39 +345,75 @@ function LearnInner() {
   }, [chapters])
 
   const recentlyDone = useMemo(() =>
-    progress.slice(0, 4).map(p => ({ ...p, ...lessonMap.get(p.lesson_id) })).filter(r => r.title),
+    [...progress].filter(p => p.completed && p.lesson_id)
+      .sort((a, b) => (b.completed_at ?? b.updated_at ?? '').localeCompare(a.completed_at ?? a.updated_at ?? ''))
+      .slice(0, 4).map(p => ({ ...p, lesson_id: p.lesson_id as string, ...lessonMap.get(p.lesson_id as string) })).filter(r => r.title),
   [progress, lessonMap])
 
   /* ── Actions ──────────────────────────────────────────────────────────── */
   const toggleChapter = (cid: string) =>
     setOpenChapters(prev => prev.includes(cid) ? prev.filter(x => x !== cid) : [...prev, cid])
 
-  const handleComplete = useCallback(async (lessonId: string) => {
+  /** Met à jour (ou crée) la ligne locale d'une vidéo. key = id de la leçon, ou de la formation (type « vidéo »). */
+  const patchProgress = useCallback((key: string, patch: Partial<ProgressRow>) => {
+    const lessonId = key === id ? null : key
+    setProgress(prev => {
+      const found = prev.some(p => progressKey(p, id) === key)
+      if (found) return prev.map(p => progressKey(p, id) === key ? { ...p, ...patch } : p)
+      return [...prev, { lesson_id: lessonId, completed: false, completed_at: null, position_seconds: null, duration_seconds: null, watched_ranges: null, updated_at: null, ...patch }]
+    })
+  }, [id])
+
+  const [completeError, setCompleteError] = useState(false)
+  /* Bascule manuelle « vue / pas vue » (la validation est aussi automatique à 90 % regardés). */
+  const handleComplete = useCallback(async (key: string) => {
     if (!user || marking) return
     setMarking(true)
-    const done = completedIds.includes(lessonId)
-
-    if (done) {
-      await supabase.from('formation_progress').delete().eq('lesson_id', lessonId).eq('user_id', user.id)
-      setProgress(prev => prev.filter(p => p.lesson_id !== lessonId))
-    } else {
-      await supabase.from('formation_progress').upsert({
-        user_id: user.id, lesson_id: lessonId, formation_id: id,
-        completed: true,
+    setCompleteError(false)
+    const done = completedIds.includes(key)
+    try {
+      const res = await fetch('/api/progress', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ formationId: id, lessonId: key === id ? null : key, completed: !done }),
       })
-      const newProgress = [{ lesson_id: lessonId }, ...progress]
-      setProgress(newProgress)
-
-      const newCompletedIds = newProgress.map(p => p.lesson_id)
-      const next = nextUnwatched(allLessons, newCompletedIds, lessonId)
-      if (next) {
-        setCurrentLesson(next)
-        const parentChapter = chapters.find(c => c.formation_lessons?.some((l: any) => l.id === next.id))
-        if (parentChapter) setOpenChapters(prev => prev.includes(parentChapter.id) ? prev : [...prev, parentChapter.id])
+      if (!res.ok) throw new Error(String(res.status))
+      const now = new Date().toISOString()
+      patchProgress(key, done
+        ? { completed: false, completed_at: null, watched_ranges: [], updated_at: now }
+        : { completed: true, completed_at: now, updated_at: now })
+      if (!done && key !== id) {
+        const next = nextUnwatched(allLessons, [...completedIds, key], key)
+        if (next) {
+          setCurrentLesson(next)
+          const parentChapter = chapters.find(c => c.formation_lessons?.some((l: any) => l.id === next.id))
+          if (parentChapter) setOpenChapters(prev => prev.includes(parentChapter.id) ? prev : [...prev, parentChapter.id])
+        }
       }
+    } catch {
+      setCompleteError(true)
+    } finally {
+      setMarking(false)
     }
-    setMarking(false)
-  }, [user, marking, completedIds, progress, allLessons, chapters, supabase, id])
+  }, [user, marking, completedIds, allLessons, chapters, id, patchProgress])
+
+  /** Suivi du visionnage d'une vidéo, pour TrackedVideo / VideoStudio. */
+  const trackingFor = useCallback((key: string) => {
+    const row = progressOf(key)
+    return {
+      target: user ? { formationId: id, lessonId: key === id ? null : key } : null,
+      initial: { ranges: row?.watched_ranges ?? [], completed: row?.completed ?? false },
+      startAt: resumeAt(row?.position_seconds, row?.duration_seconds),
+      onCompleted: () => {
+        const now = new Date().toISOString()
+        patchProgress(key, { completed: true, completed_at: row?.completed_at ?? now, updated_at: now })
+      },
+      onProgress: (snap: WatchSnapshot) => patchProgress(key, {
+        position_seconds: snap.position, duration_seconds: snap.duration, updated_at: new Date().toISOString(),
+        ...(snap.completed ? { completed: true } : {}),
+      }),
+    }
+  }, [user, id, progressOf, patchProgress])
 
   const selectLesson = useCallback((lesson: any) => {
     if (!lesson.is_free && !hasPurchased) return
@@ -385,12 +432,23 @@ function LearnInner() {
 
   return (
     <>
-      {studioOpen && currentLesson?.video_url && (
-        <VideoStudio
-          video={{ url: currentLesson.video_url, title: currentLesson.title }}
-          onClose={() => setStudioOpen(false)}
-        />
-      )}
+      {studioOpen && currentLesson?.video_url && (() => {
+        const nextLesson = isVideoType ? null : allLessons[allLessons.findIndex(l => l.id === currentLesson.id) + 1] ?? null
+        const playable = nextLesson && (nextLesson.is_free || hasPurchased) && nextLesson.video_url ? nextLesson : null
+        return (
+          <VideoStudio
+            key={currentLesson.id}
+            video={{ url: currentLesson.video_url, title: currentLesson.title }}
+            onClose={() => setStudioOpen(false)}
+            tracking={trackingFor(currentLesson.id)}
+            next={playable ? { title: playable.title, onPlay: () => {
+              setCurrentLesson(playable)
+              const parentChapter = chapters.find(c => c.formation_lessons?.some((l: any) => l.id === playable.id))
+              if (parentChapter) setOpenChapters(prev => prev.includes(parentChapter.id) ? prev : [...prev, parentChapter.id])
+            } } : null}
+          />
+        )
+      })()}
 
       <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: BG, color: CREAM, overflow: 'hidden' }}>
 
@@ -432,6 +490,16 @@ function LearnInner() {
 
         {/* ── Body grid ── */}
         <style>{`
+          .lv-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -8px 0 20px; }
+          .lv-status-text { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; }
+          .lv-status-text.is-done { color: var(--accent-text); font-weight: 700; }
+          .lv-status-btn { margin-left: auto; padding: 6px 12px; border-radius: 99px; border: 1px solid var(--border-strong); background: transparent; color: var(--text-2); font-size: 12px; font-weight: 600; cursor: pointer; }
+          .lv-status-btn:disabled { opacity: .5; cursor: default; }
+          .lv-status-error { color: var(--error); font-size: 12px; }
+          .lv-lesson-progress { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+          .lv-bar { flex: 1; height: 3px; border-radius: 2px; overflow: hidden; background: var(--surface-3); }
+          .lv-bar i { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+          .lv-at { color: var(--text-3); font-size: 10px; font-variant-numeric: tabular-nums; }
           @media (max-width: 800px) {
             .learn-body {
               grid-template-columns: 1fr !important;
@@ -463,12 +531,37 @@ function LearnInner() {
 
             {/* ── Inline video player (video type only) ── */}
             {isVideoType && (
-              <VideoPlayer
-                url={currentLesson?.video_url ?? null}
-                thumbnailUrl={currentLesson?.thumbnail_url ?? formation.thumbnail_url ?? null}
-                typeColor={typeColor}
-                onFullscreen={() => setStudioOpen(true)}
-              />
+              <>
+                {!studioOpen && (
+                  <VideoPlayer
+                    key={`inline-${id}`}
+                    url={currentLesson?.video_url ?? null}
+                    title={formation.title}
+                    thumbnailUrl={currentLesson?.thumbnail_url ?? formation.thumbnail_url ?? null}
+                    typeColor={typeColor}
+                    onFullscreen={() => setStudioOpen(true)}
+                    tracking={trackingFor(id)}
+                  />
+                )}
+                {currentLesson?.video_url && (() => {
+                  const row = progressOf(id)
+                  const done = completedIds.includes(id)
+                  const ratio = row ? watchedRatio(row.watched_ranges ?? [], row.duration_seconds) : 0
+                  return (
+                    <div className="lv-status">
+                      <span className={done ? 'lv-status-text is-done' : 'lv-status-text'}>
+                        {done ? <><CheckCircle size={14} aria-hidden="true" /> Vidéo vue</>
+                          : ratio > 0 ? `Regardée à ${Math.round(ratio * 100)} %${row?.position_seconds ? ` · reprise à ${formatTimecode(resumeAt(row.position_seconds, row.duration_seconds))}` : ''}`
+                          : 'Validée automatiquement quand tu l’as regardée en entier'}
+                      </span>
+                      <button type="button" className="lv-status-btn" onClick={() => handleComplete(id)} disabled={marking}>
+                        {done ? 'Marquer comme non vue' : 'Marquer comme vue'}
+                      </button>
+                      {completeError && <span className="lv-status-error" role="alert">Enregistrement impossible, réessaie.</span>}
+                    </div>
+                  )
+                })()}
+              </>
             )}
 
             {/* ── Lesson card (formation type only) ── */}
@@ -511,7 +604,11 @@ function LearnInner() {
                           boxShadow: 'none', transition: 'transform 0.15s' }}
                         onMouseEnter={e => (e.currentTarget.style.transform = 'translateY(-1px)')}
                         onMouseLeave={e => (e.currentTarget.style.transform = '')}>
-                        <PlayCircle size={13} /> Regarder
+                        <PlayCircle size={13} /> {(() => {
+                          const row = progressOf(currentLesson.id)
+                          const at = completedIds.includes(currentLesson.id) ? 0 : resumeAt(row?.position_seconds, row?.duration_seconds)
+                          return at > 0 ? `Reprendre à ${formatTimecode(at)}` : completedIds.includes(currentLesson.id) ? 'Revoir' : 'Regarder'
+                        })()}
                       </button>
                     )}
                     {currentLesson.pdf_url && (
@@ -529,8 +626,9 @@ function LearnInner() {
                         background: lessonDone ? 'color-mix(in srgb, var(--gain) 8%, transparent)' : 'transparent',
                         color: lessonDone ? EMER : SILVER, transition: 'all 0.2s', opacity: marking ? 0.5 : 1 }}>
                       <CheckCircle size={12} />
-                      {lessonDone ? 'Vu ✓' : 'Noté comme vu'}
+                      {lessonDone ? 'Vue ✓' : 'Marquer comme vue'}
                     </button>
+                    {completeError && <span className="lv-status-error" role="alert">Enregistrement impossible, réessaie.</span>}
                   </div>
                 </div>
               </div>
@@ -850,6 +948,19 @@ function LearnInner() {
                                   display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
                                   {lesson.title}
                                 </p>
+                                {(() => {
+                                  const row = progressOf(lesson.id)
+                                  if (done || !row?.duration_seconds) return null
+                                  const ratio = watchedRatio(row.watched_ranges ?? [], row.duration_seconds)
+                                  const at = resumeAt(row.position_seconds, row.duration_seconds)
+                                  if (ratio <= 0 && at <= 0) return null
+                                  return (
+                                    <span className="lv-lesson-progress">
+                                      <span className="lv-bar" aria-hidden="true"><i style={{ transform: `scaleX(${Math.max(ratio, 0.03)})` }} /></span>
+                                      {at > 0 && <span className="lv-at">{formatTimecode(at)}</span>}
+                                    </span>
+                                  )
+                                })()}
                                 {lesson.is_free && !hasPurchased && (
                                   <span style={{ fontSize: 8, fontWeight: 800, letterSpacing: '0.1em',
                                     color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 28%, transparent)',

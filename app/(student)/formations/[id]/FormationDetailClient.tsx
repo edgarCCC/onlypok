@@ -451,6 +451,7 @@ export default function FormationDetailClient({
           {/* ── VIDEO PLAYER (content_type === video) ── */}
           {showVideoOnPage && (
             <SalesVideoSection
+              tracking={user ? { formationId: formation.id, userId: user.id, title: formation.title } : null}
               videoUrl={videoUrl}
               videoType={videoType}
               thumbnailUrl={formation.thumbnail_url}

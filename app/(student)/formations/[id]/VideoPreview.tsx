@@ -4,6 +4,7 @@ import Image from 'next/image'
 import { Lock, Share2, MessageSquare } from 'lucide-react'
 import { CREAM, SILVER } from './shared'
 import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
+import TrackedFormationVideo from '@/components/video/TrackedFormationVideo'
 
 /* Le lien prime sur le type stocké (une leçon « youtube » par défaut peut pointer
    vers Vimeo) ; le hash des liens Vimeo privés est conservé dans l'embed. */
@@ -254,9 +255,11 @@ export default function VideoPreview({ url, type, color, onEnded }: {
    L'ancien aperçu de 60 s chargeait la vidéo payante entière dans le navigateur
    (lien lisible) : il n'est plus proposé tant qu'aucune bande-annonce distincte
    n'existe. */
-export function SalesVideoSection({ videoUrl, videoType, thumbnailUrl, typeColor, paying, ctaLabel, onCTA }: {
+export function SalesVideoSection({ videoUrl, videoType, thumbnailUrl, typeColor, paying, ctaLabel, onCTA, tracking }: {
   videoUrl: string | null
   videoType: string
+  /** Élève connecté : la vidéo est suivie (reprise, validation à 90 %). */
+  tracking?: { formationId: string; userId: string; title: string } | null
   thumbnailUrl?: string | null
   typeColor: string
   paying: boolean
@@ -267,7 +270,9 @@ export function SalesVideoSection({ videoUrl, videoType, thumbnailUrl, typeColor
     <div style={{ marginBottom: 32 }}>
       {videoUrl ? (
         <>
-          <VideoPlayer url={videoUrl} type={videoType} />
+          {tracking
+            ? <TrackedFormationVideo formationId={tracking.formationId} userId={tracking.userId} url={videoUrl} title={tracking.title} poster={thumbnailUrl} />
+            : <VideoPlayer url={videoUrl} type={videoType} />}
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
             <button onClick={() => { navigator.clipboard.writeText(window.location.href) }}
               style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, border: '1px solid color-mix(in srgb, var(--brand) 8%, transparent)', background: 'transparent', color: SILVER, fontSize: 12, cursor: 'pointer' }}>

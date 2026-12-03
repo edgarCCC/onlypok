@@ -1,10 +1,13 @@
 'use client'
-import { useEffect, useState, useMemo } from 'react'
-import { X, FileText, MessageSquare, Send, Sparkles, Maximize2 } from 'lucide-react'
+import { useEffect, useState, useMemo, useRef } from 'react'
+import { X, FileText, MessageSquare, Send, Sparkles, Maximize2, RotateCcw, Play, CheckCircle } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import dynamic from 'next/dynamic'
 import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
+import TrackedVideo, { type TrackedVideoHandle } from '@/components/video/TrackedVideo'
+import type { WatchInitial, WatchSnapshot, WatchTarget } from '@/components/video/useWatchProgress'
+import { formatTimecode } from '@/lib/video-progress'
 
 const MindMap = dynamic(() => import('@/components/MindMap'), { ssr: false })
 
@@ -18,10 +21,39 @@ function getEmbedUrl(url: string): string {
   return parsed?.embedUrl ?? url
 }
 
-export default function VideoStudio({ video, onClose }: { video: { url: string; title: string }; onClose: () => void }) {
+/** Suivi du visionnage (page de cours) : reprise, plages regardées, validation automatique. */
+export interface StudioTracking {
+  target: WatchTarget | null
+  initial?: WatchInitial
+  startAt?: number
+  onCompleted?: () => void
+  onProgress?: (snapshot: WatchSnapshot) => void
+}
+
+export default function VideoStudio({ video, onClose, tracking, next }: {
+  video: { url: string; title: string }
+  onClose: () => void
+  tracking?: StudioTracking
+  /** Leçon suivante, proposée à la fin de la vidéo. */
+  next?: { title: string; onPlay: () => void } | null
+}) {
   const supabase = useMemo(() => createClient(), [])
   const embedUrl = getEmbedUrl(video.url)
   const isNative = !['youtube', 'vimeo'].includes(parseVideoUrl(video.url)?.provider ?? '')
+  const playerRef = useRef<TrackedVideoHandle>(null)
+  const [ended, setEnded] = useState(false)
+  const [resumeChip, setResumeChip] = useState((tracking?.startAt ?? 0) > 0)
+  const [justValidated, setJustValidated] = useState(false)
+  useEffect(() => {
+    if (!resumeChip) return
+    const timer = setTimeout(() => setResumeChip(false), 8000)
+    return () => clearTimeout(timer)
+  }, [resumeChip])
+  useEffect(() => {
+    if (!justValidated) return
+    const timer = setTimeout(() => setJustValidated(false), 4000)
+    return () => clearTimeout(timer)
+  }, [justValidated])
   const noteKey  = `onlypok_note_${video.url.slice(-60)}`
   const synthKey = `onlypok_synth_${video.url.slice(-60)}`
 
@@ -97,6 +129,15 @@ export default function VideoStudio({ video, onClose }: { video: { url: string; 
       <style>{`
         @keyframes studioIn { from { opacity:0; transform:scale(0.98); } to { opacity:1; transform:scale(1); } }
         @keyframes mindmapIn { from { opacity:0; transform:scale(0.98); } to { opacity:1; transform:scale(1); } }
+        .vs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; min-height: 48px; padding: 8px 8px 8px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); animation: studioIn .18s ease; }
+        .vs-bar-text { display: inline-flex; align-items: center; gap: 7px; color: var(--text-2); font-size: 14px; }
+        .vs-bar-text b { color: var(--text); font-weight: 700; }
+        .vs-bar-done { color: var(--accent-text); font-weight: 700; }
+        .vs-bar-hint { color: var(--text-3); font-size: 13px; }
+        .vs-bar-actions { display: inline-flex; flex-wrap: wrap; gap: 8px; }
+        .vs-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 99px; border: 1px solid var(--border-strong); background: transparent; color: var(--text); font: 700 13px/1 var(--font-text); cursor: pointer; transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+        .vs-btn:active { transform: scale(.97); }
+        .vs-btn-accent { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
       `}</style>
 
       <div style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'var(--bg)', display: 'flex', flexDirection: 'column', animation: 'studioIn 0.18s ease' }}>
@@ -143,14 +184,60 @@ export default function VideoStudio({ video, onClose }: { video: { url: string; 
         {/* ── Body ── */}
         <div style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
 
-          {/* Player */}
-          <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px 20px', background: 'var(--bg)', minWidth: 0 }}>
-            <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden', background: '#000', boxShadow: 'var(--shadow-float)' }}>
-              {isNative
+          {/* Player : rien par-dessus la vidéo (règle YouTube), les messages s'affichent dessous */}
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'center', gap: 12, padding: '24px 20px', background: 'var(--bg)', minWidth: 0 }}>
+            <div style={{ position: 'relative', width: '100%', aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden', background: '#000', boxShadow: 'var(--shadow-float)' }}>
+              {tracking ? (
+                <TrackedVideo
+                  ref={playerRef}
+                  url={video.url}
+                  title={video.title}
+                  autoPlay
+                  startAt={tracking.startAt ?? 0}
+                  target={tracking.target}
+                  initial={tracking.initial}
+                  onProgress={tracking.onProgress}
+                  onCompleted={() => { setJustValidated(true); tracking.onCompleted?.() }}
+                  onEnded={() => setEnded(true)}
+                />
+              ) : isNative
                 ? <video src={video.url} controls autoPlay style={{ width: '100%', height: '100%', display: 'block' }} />
                 : <iframe src={embedUrl} allow="autoplay; fullscreen; picture-in-picture" allowFullScreen style={{ width: '100%', height: '100%', border: 'none', display: 'block' }} />
               }
             </div>
+
+            {tracking && (
+              <div className="vs-bar" aria-live="polite">
+                {ended ? (
+                  <>
+                    <span className="vs-bar-text">
+                      {next ? <>Leçon suivante <b>{next.title}</b></> : 'Vidéo terminée'}
+                    </span>
+                    <span className="vs-bar-actions">
+                      <button type="button" className="vs-btn" onClick={() => { setEnded(false); playerRef.current?.seek(0) }}>
+                        <RotateCcw size={14} aria-hidden="true" /> Revoir
+                      </button>
+                      {next
+                        ? <button type="button" className="vs-btn vs-btn-accent" onClick={next.onPlay}><Play size={14} aria-hidden="true" /> Lire la suite</button>
+                        : <button type="button" className="vs-btn" onClick={onClose}>Fermer</button>}
+                    </span>
+                  </>
+                ) : justValidated ? (
+                  <span className="vs-bar-text vs-bar-done"><CheckCircle size={15} aria-hidden="true" /> Vidéo validée</span>
+                ) : resumeChip && tracking.startAt ? (
+                  <>
+                    <span className="vs-bar-text">Reprise à <b>{formatTimecode(tracking.startAt)}</b>, là où tu t’étais arrêté</span>
+                    <span className="vs-bar-actions">
+                      <button type="button" className="vs-btn" onClick={() => { playerRef.current?.seek(0); setResumeChip(false) }}>
+                        <RotateCcw size={14} aria-hidden="true" /> Recommencer
+                      </button>
+                    </span>
+                  </>
+                ) : (
+                  <span className="vs-bar-text vs-bar-hint">Validée automatiquement quand tu l’as regardée en entier</span>
+                )}
+              </div>
+            )}
           </div>
 
           {/* ── Sidebar ── */}

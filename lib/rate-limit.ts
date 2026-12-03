@@ -55,6 +55,7 @@ export const RATE_LIMITS = {
   coachOnboarding:     { limit: 10, windowMs: 60_000 },
   synthesize:          { limit: 15, windowMs: 60_000 },
   enhanceThumbnail:    { limit: 10, windowMs: 60_000 },  // fetch + sharp, lourd
+  progress:            { limit: 90, windowMs: 60_000 },  // progression vidéo : un envoi toutes les 15 s, plus pause, fin et fermeture
 } as const
 
 type RateLimitRpc = (fn: 'rate_limit_hit', args: { p_key: string; p_limit: number; p_window_seconds: number }) =>
