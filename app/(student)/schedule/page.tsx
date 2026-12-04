@@ -2,7 +2,9 @@
 import { useEffect, useState, useMemo, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
+import './schedule.css'
 import { fetchTakenSlots } from '../formations/[id]/shared'
 import { generateWeeklySlots, timeZoneNotice, shortTimeZoneName, getLocalTimeZone, DEFAULT_COACH_TIMEZONE, COACH_APPROVAL_HOURS } from '@/lib/timezone'
 import { isPackExpired, packAnchorSessionId, packValidUntil } from '@/lib/packs'
@@ -10,15 +12,13 @@ import { MIN_LEAD_MINUTES } from '@/lib/slots'
 import { CANCEL_FREE_HOURS, cancellationOutcome, type CancellationOutcome, type ConfirmableOutcome } from '@/lib/requests/cancel'
 import {
   Calendar, Clock, CheckCircle, AlertCircle, ChevronLeft, ChevronRight,
-  Loader2, BookOpen, Video, ArrowRight, CalendarDays, ChevronDown, Link2, FileText,
+  Loader2, BookOpen, Video, ArrowRight, Link2,
 } from 'lucide-react'
 
 const CREAM  = 'var(--text)'
 const SILVER = 'var(--text-2)'
 const PURPLE = 'var(--brand)'
-const CYAN   = 'var(--brand)'
 const AMBER  = 'var(--brand)'
-const EMER   = 'var(--gain)'
 
 const MONTH_NAMES = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre']
 const DAY_NAMES   = ['Lu','Ma','Me','Je','Ve','Sa','Di']
@@ -56,6 +56,7 @@ type Booking = {
   coach_id: string
   stripe_session_id: string | null
   meeting_url: string | null
+  coach_feedback: string | null
   formation: { title: string; content_type: string; price: number } | null
   coach: { username: string | null; avatar_url: string | null } | null
 }
@@ -63,14 +64,8 @@ type Booking = {
 type Purchase = {
   id: string
   created_at: string
-  formation: { id: string; title: string; content_type: string; price: number } | null
+  formation: { id: string; title: string; content_type: string; price: number; thumbnail_url: string | null } | null
   coach: { username: string | null } | null
-}
-
-/* Heure convertie dans le fuseau de l'élève, fuseau indiqué (ex. « UTC+1 ») */
-function fmtDT(iso: string) {
-  const d = new Date(iso)
-  return `${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })} (${shortTimeZoneName(d, getLocalTimeZone())})`
 }
 
 /* Séances closes sans être jouées, affichées dans l'historique : argent rendu (expirée,
@@ -160,49 +155,6 @@ function CancelSession({ booking, packExpired, onDone }: { booking: Booking; pac
   )
 }
 
-function StatusBadge({ status }: { status: string }) {
-  if (CLOSED_LABEL[status]) return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--text) 6%, transparent)', color: SILVER, border: '1px solid color-mix(in srgb, var(--text) 14%, transparent)' }}>
-      <AlertCircle size={9} /> {CLOSED_LABEL[status]}
-    </span>
-  )
-  if (status === 'pending_coach_approval') return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)' }}>
-      <Clock size={9} /> En attente du coach
-    </span>
-  )
-  if (status === 'scheduled') return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: `color-mix(in srgb, ${EMER} 8%, transparent)`, color: EMER, border: `1px solid color-mix(in srgb, ${EMER} 19%, transparent)` }}>
-      <CheckCircle size={9} /> Planifiée
-    </span>
-  )
-  if (status === 'completed') return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: `color-mix(in srgb, ${CYAN} 8%, transparent)`, color: CYAN, border: `1px solid color-mix(in srgb, ${CYAN} 19%, transparent)` }}>
-      <CheckCircle size={9} /> Terminée
-    </span>
-  )
-  return (
-    <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: `color-mix(in srgb, ${AMBER} 8%, transparent)`, color: AMBER, border: `1px solid color-mix(in srgb, ${AMBER} 19%, transparent)` }}>
-      <AlertCircle size={9} /> À planifier
-    </span>
-  )
-}
-
-const Card = ({ children, accent = false }: { children: React.ReactNode; accent?: boolean }) => (
-  <div style={{ background: 'color-mix(in srgb, var(--brand) 2%, transparent)', border: `1px solid rgba(232,228,220,${accent ? '0.12' : '0.07'})`, borderRadius: 14, padding: '16px 20px', transition: 'border-color 0.15s' }}
-    onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.borderColor = 'color-mix(in srgb, var(--brand) 14%, transparent)'}
-    onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.borderColor = `rgba(232,228,220,${accent ? '0.12' : '0.07'})`}
-  >{children}</div>
-)
-
-const SectionLabel = ({ text, color, count }: { text: string; color: string; count: number }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-    <span style={{ fontSize: 11, fontWeight: 700, color, textTransform: 'uppercase', letterSpacing: '0.12em' }}>{text}</span>
-    <div style={{ flex: 1, height: 1, background: `color-mix(in srgb, ${color} 13%, transparent)` }} />
-    <span style={{ fontSize: 11, color: 'var(--text-3)' }}>{count}</span>
-  </div>
-)
-
 function Dashboard() {
   const router   = useRouter()
   const params   = useSearchParams()
@@ -210,7 +162,6 @@ function Dashboard() {
   const [loading,    setLoading]    = useState(true)
   const [bookings,   setBookings]   = useState<Booking[]>([])
   const [purchases,  setPurchases]  = useState<Purchase[]>([])
-  const [expandedId, setExpandedId] = useState<string | null>(null)
   const paymentSuccess = params.get('payment') === 'success'
   /* Statut réel de la réservation après vérification du paiement :
      'scheduled' (résa instantanée), 'pending_coach_approval', 'paid_pending_schedule' */
@@ -247,13 +198,14 @@ function Dashboard() {
         }
       }
 
-      // Complétion paresseuse : bascule les sessions passées en 'completed'
-      await fetch('/api/bookings/complete-past', { method: 'POST' }).catch(() => {})
+      // Complétion paresseuse : bascule les sessions passées en 'completed'. Sans attendre : une séance passée
+      // encore 'scheduled' s'affiche déjà dans l'historique, et un démarrage à froid ne bloque plus la page.
+      fetch('/api/bookings/complete-past', { method: 'POST' }).catch(() => {})
 
       // Bookings — simple select without FK join to avoid PostgREST cache issues
       const bookingRes = await supabase
         .from('bookings')
-        .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id, meeting_url')
+        .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id, meeting_url, coach_feedback')
         .eq('student_id', user.id)
         .in('status', STUDENT_BOOKING_STATUSES)
         .order('created_at', { ascending: false })
@@ -271,11 +223,15 @@ function Dashboard() {
       }
 
       // Purchases — coach nested inside formation to avoid invalid cross-table join
-      const { data: pRows } = await supabase
+      // Achats remboursés exclus (R9). Avant sql/purchase-refunds.sql : repli sans le filtre.
+      const purchasesBase = () => supabase
         .from('formation_purchases')
-        .select(`id, created_at, formation:formations(id, title, content_type, price, coach_id, coach:profiles!coach_id(username))`)
+        .select(`id, created_at, formation:formations(id, title, content_type, price, thumbnail_url, coach_id, coach:profiles!coach_id(username))`)
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
+      let purchasesRes = await purchasesBase().is('refunded_at', null)
+      if (purchasesRes.error && ['42703', 'PGRST204'].includes(purchasesRes.error.code ?? '')) purchasesRes = await purchasesBase()
+      const pRows = purchasesRes.data
 
       // Fetch formation + coach data for bookings separately
       const formationIds = [...new Set(bRows.map((b: any) => b.formation_id).filter(Boolean))]
@@ -318,7 +274,7 @@ function Dashboard() {
         if (repaired) {
           let r2 = await supabase
             .from('bookings')
-            .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id, meeting_url')
+            .select('id, created_at, scheduled_at, status, formation_id, coach_id, pack_index, stripe_session_id, meeting_url, coach_feedback')
             .eq('student_id', user.id)
             .in('status', STUDENT_BOOKING_STATUSES)
             .order('created_at', { ascending: false })
@@ -346,6 +302,7 @@ function Dashboard() {
         coach_id: r.coach_id,
         stripe_session_id: r.stripe_session_id ?? null,
         meeting_url: r.meeting_url ?? null,
+        coach_feedback: r.coach_feedback ?? null,
         formation: fMap.get(r.formation_id) ?? null,
         coach: cMap.get(r.coach_id) ?? null,
       })))
@@ -396,308 +353,194 @@ function Dashboard() {
     (b.scheduled_at ?? '').localeCompare(a.scheduled_at ?? '')
   )
 
+  const [next, ...laterSessions] = [...upcoming].sort((a, b) => (a.scheduled_at ?? '').localeCompare(b.scheduled_at ?? ''))
+  const coachAvatar = (b: Booking, size = 40) => b.coach?.avatar_url
+    ? <Image src={b.coach.avatar_url} alt="" width={size} height={size} sizes={`${size}px`} className="pl-avatar" />
+    : <span className="pl-avatar pl-avatar-fallback" style={{ width: size, height: size }} aria-hidden="true">{(b.coach?.username ?? '?')[0].toUpperCase()}</span>
+  const inDays = (iso: string) => {
+    const hours = (new Date(iso).getTime() - now.getTime()) / 3_600_000
+    if (hours < 1) return 'dans moins d’une heure'
+    if (hours < 24) return `dans ${Math.round(hours)} h`
+    const days = Math.round(hours / 24)
+    return days === 1 ? 'demain' : `dans ${days} jours`
+  }
+  const dayLabel = (iso: string) => new Date(iso).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const timeLabel = (iso: string) => `${new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} (${shortTimeZoneName(new Date(iso), getLocalTimeZone())})`
+  const isEmpty = bookings.length === 0 && purchases.length === 0
+
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg)', color: CREAM }}>
-      <div style={{ position: 'fixed', inset: 0, zIndex: 0, pointerEvents: 'none' }}>
-      </div>
-
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 860, margin: '0 auto', padding: '48px 24px 80px' }}>
-
-        {paymentSuccess && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'color-mix(in srgb, var(--gain) 10%, transparent)', border: '1px solid color-mix(in srgb, var(--gain) 30%, transparent)', borderRadius: 12, padding: '14px 20px', marginBottom: 28 }}>
-            <CheckCircle size={20} color={EMER} />
-            <div>
-              <p style={{ fontSize: 14, color: 'var(--gain)', fontWeight: 700, margin: 0 }}>Paiement reçu !</p>
-              <p style={{ fontSize: 12, color: SILVER, margin: '2px 0 0' }}>
-                {verifiedStatus === 'scheduled'
-                  ? 'Ta session est confirmée — retrouve le lien de visio ci-dessous.'
-                  : verifiedStatus === 'pending_coach_approval'
-                    ? 'Ton créneau a été proposé au coach — tu seras notifié dès qu’il l’accepte.'
-                    : 'Ta réservation est enregistrée — choisis ton créneau ci-dessous.'}
-              </p>
-            </div>
+    <div className="pl">
+      {paymentSuccess && (
+        <div className="pl-banner" role="status">
+          <CheckCircle size={20} aria-hidden="true" />
+          <div>
+            <p className="pl-banner-title">Paiement reçu</p>
+            <p className="pl-banner-text">
+              {verifiedStatus === 'scheduled'
+                ? 'Ta séance est confirmée, le lien de visio est ci-dessous.'
+                : verifiedStatus === 'pending_coach_approval'
+                  ? 'Ton créneau a été proposé au coach : tu es prévenu dès qu’il l’accepte.'
+                  : 'Ta réservation est enregistrée : choisis ton créneau ci-dessous.'}
+            </p>
           </div>
-        )}
-
-        <div style={{ marginBottom: 36 }}>
-          <p style={{ fontSize: 11, color: SILVER, marginBottom: 8, fontWeight: 500, letterSpacing: '0.12em', textTransform: 'uppercase' }}>Mon espace</p>
-          <h1 style={{ fontSize: 'var(--text-title)', fontWeight: 600, color: CREAM, letterSpacing: '-.022em', margin: 0 }}>Planning & achats</h1>
-          <p style={{ fontSize: 13, color: SILVER, marginTop: 8 }}>Tes sessions de coaching et tes formations achetées.</p>
         </div>
+      )}
 
-        {/* Awaiting coach approval */}
-        {awaiting.length > 0 && (
-          <div style={{ marginBottom: 36 }}>
-            <SectionLabel text="En attente d'approbation" color="var(--brand)" count={awaiting.length} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {awaiting.map(b => (
-                <Card key={b.id} accent>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 10, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <Clock size={16} color="var(--brand)" />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: CREAM }}>
-                        {b.formation?.title ?? 'Coaching'}
-                      </p>
-                      <p style={{ margin: '3px 0 0', fontSize: 12, color: SILVER }}>
-                        {b.coach?.username ? `Coach : ${b.coach.username} · ` : ''}
-                        {b.scheduled_at
-                          ? <>Créneau proposé : <span style={{ color: CREAM }}>{fmtDT(b.scheduled_at)}</span></>
-                          : 'Créneau proposé'}
-                      </p>
-                      <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--text-3)' }}>
-                        Paiement retenu · le coach a {COACH_APPROVAL_HOURS} h pour confirmer. En cas de refus ou sans réponse, tu es remboursé.
-                      </p>
-                    </div>
-                    <span style={{ fontSize: 10, fontWeight: 700, padding: '3px 10px', borderRadius: 99, background: 'color-mix(in srgb, var(--brand) 12%, transparent)', color: 'var(--brand)', border: '1px solid color-mix(in srgb, var(--brand) 25%, transparent)', whiteSpace: 'nowrap' }}>
-                      En attente
-                    </span>
+      <header className="pl-head">
+        <span className="pl-pill"><i aria-hidden="true" />Planning</span>
+        <h1 className="pl-title">Tes séances</h1>
+        <p className="pl-sub">
+          {next?.scheduled_at
+            ? <>Prochaine séance <b>{inDays(next.scheduled_at)}</b>, avec {next.coach?.username ?? 'ton coach'}.</>
+            : pending.length > 0 ? `${pending.length} séance${pending.length > 1 ? 's' : ''} payée${pending.length > 1 ? 's' : ''} à planifier.` : 'Aucune séance prévue pour l’instant.'}
+        </p>
+      </header>
+
+      {next?.scheduled_at && (
+        <section aria-labelledby="pl-next" className="pl-section">
+          <h2 id="pl-next" className="pl-h2">Prochaine séance</h2>
+          <article className="pl-next">
+            <div className="pl-next-when">
+              <span className="pl-next-eyebrow">{inDays(next.scheduled_at)}</span>
+              <span className="pl-next-day">{dayLabel(next.scheduled_at)}</span>
+              <span className="pl-next-time">{timeLabel(next.scheduled_at)}</span>
+            </div>
+            <div className="pl-next-body">
+              <Link href={`/coaches/${next.coach_id}`} className="pl-coach">
+                {coachAvatar(next, 44)}
+                <span><span className="pl-coach-name">{next.coach?.username ?? 'Coach'}</span><span className="pl-coach-sub">{next.formation?.title ?? 'Coaching'}</span></span>
+              </Link>
+              <div className="pl-next-actions">
+                {next.meeting_url
+                  ? <a href={next.meeting_url} target="_blank" rel="noopener noreferrer" className="pl-btn pl-btn-accent"><Link2 size={16} aria-hidden="true" />Rejoindre la visio</a>
+                  : <span className="pl-note">Le lien de visio apparaît ici avant la séance.</span>}
+                <Link href={`/coaching/${next.id}`} className="pl-btn">Préparer la séance<ArrowRight size={14} aria-hidden="true" /></Link>
+              </div>
+              <div className="pl-next-cancel"><CancelSession booking={next} packExpired={isPackExpired(packPaidAt(next), now)} onDone={o => applyCancel(next.id, o)} /></div>
+            </div>
+          </article>
+          {laterSessions.length > 0 && (
+            <ul className="pl-list">
+              {laterSessions.map(b => (
+                <li key={b.id} className="pl-item">
+                  {coachAvatar(b, 36)}
+                  <div className="pl-item-text">
+                    <span className="pl-item-title">{b.scheduled_at ? `${dayLabel(b.scheduled_at)} · ${timeLabel(b.scheduled_at)}` : 'Séance'}</span>
+                    <span className="pl-item-sub">{b.coach?.username ?? 'Coach'} · {b.formation?.title ?? 'Coaching'}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
-                    <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
-                  </div>
-                </Card>
+                  <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
+                </li>
               ))}
-            </div>
-          </div>
-        )}
+            </ul>
+          )}
+        </section>
+      )}
 
-        {/* Pending — needs scheduling */}
-        {pending.length > 0 && (
-          <div style={{ marginBottom: 36 }}>
-            <SectionLabel text="À planifier" color={AMBER} count={pending.length} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {pending.map(b => {
-                const paidAt  = packPaidAt(b)
-                const expired = isPackExpired(paidAt, now)
-                const until   = packValidUntil(paidAt)
-                return (
-                <Card key={b.id} accent>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 9, background: `color-mix(in srgb, ${AMBER} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${AMBER} 19%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <AlertCircle size={16} color={AMBER} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                        <span style={{ fontSize: 14, fontWeight: 700, color: CREAM }}>{b.formation?.title ?? 'Session coaching'}</span>
-                        {expired
-                          ? <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 99, background: 'color-mix(in srgb, var(--text) 6%, transparent)', color: SILVER, border: '1px solid color-mix(in srgb, var(--text) 14%, transparent)' }}>Expirée</span>
-                          : <StatusBadge status={b.status} />}
-                      </div>
-                      <span style={{ fontSize: 12, color: SILVER }}>Coach : {b.coach?.username ?? '—'} · Aucun créneau sélectionné</span>
-                      {until && (
-                        <p style={{ margin: '3px 0 0', fontSize: 11, color: 'var(--text-3)' }}>
-                          {expired ? `Pack expiré le ${until.long}` : `Valable jusqu’au ${until.long}`}
-                        </p>
-                      )}
-                    </div>
-                    {!expired && <button
-                      onClick={() => router.push(`/schedule?coach_id=${b.coach_id}&formation_id=${b.formation_id}`)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', borderRadius: 9, background: `color-mix(in srgb, ${AMBER} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${AMBER} 21%, transparent)`, color: AMBER, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0, whiteSpace: 'nowrap' }}
-                    >
-                      Choisir un créneau <ArrowRight size={12} />
-                    </button>}
+      {awaiting.length > 0 && (
+        <section aria-labelledby="pl-awaiting" className="pl-section">
+          <h2 id="pl-awaiting" className="pl-h2">En attente du coach <span className="pl-count">{awaiting.length}</span></h2>
+          <ul className="pl-list">
+            {awaiting.map(b => (
+              <li key={b.id} className="pl-item pl-item-wait">
+                <span className="pl-icon" aria-hidden="true"><Clock size={18} /></span>
+                <div className="pl-item-text">
+                  <span className="pl-item-title">{b.scheduled_at ? `${dayLabel(b.scheduled_at)} · ${timeLabel(b.scheduled_at)}` : 'Créneau proposé'}</span>
+                  <span className="pl-item-sub">{b.coach?.username ?? 'Coach'} · {b.formation?.title ?? 'Coaching'}</span>
+                  <span className="pl-item-hint">Le coach a {COACH_APPROVAL_HOURS} h pour confirmer. S’il refuse ou ne répond pas, tu es remboursé en entier.</span>
+                </div>
+                <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {pending.length > 0 && (
+        <section aria-labelledby="pl-pending" className="pl-section">
+          <h2 id="pl-pending" className="pl-h2">À planifier <span className="pl-count">{pending.length}</span></h2>
+          <ul className="pl-list">
+            {pending.map(b => {
+              const paidAt  = packPaidAt(b)
+              const expired = isPackExpired(paidAt, now)
+              const until   = packValidUntil(paidAt)
+              return (
+                <li key={b.id} className={expired ? 'pl-item is-muted' : 'pl-item'}>
+                  {coachAvatar(b, 36)}
+                  <div className="pl-item-text">
+                    <span className="pl-item-title">{b.formation?.title ?? 'Séance de coaching'}</span>
+                    <span className="pl-item-sub">{b.coach?.username ?? 'Coach'}{until ? ` · ${expired ? `pack expiré le ${until.long}` : `valable jusqu’au ${until.long}`}` : ''}</span>
                   </div>
-                </Card>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Scheduled — upcoming only */}
-        {upcoming.length > 0 && (
-          <div style={{ marginBottom: 36 }}>
-            <SectionLabel text="À venir" color={EMER} count={upcoming.length} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {upcoming.map(b => {
-                const isOpen = expandedId === b.id
-                const initials = (b.coach?.username ?? '?').slice(0, 2).toUpperCase()
-                return (
-                  <Card key={b.id}>
-                    {/* Header row — clickable */}
-                    <button
-                      onClick={() => setExpandedId(isOpen ? null : b.id)}
-                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 16, background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
-                    >
-                      <div style={{ width: 36, height: 36, borderRadius: 9, background: `color-mix(in srgb, ${EMER} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${EMER} 19%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <CalendarDays size={16} color={EMER} />
-                      </div>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: CREAM }}>{b.formation?.title ?? 'Session coaching'}</span>
-                          <StatusBadge status={b.status} />
-                        </div>
-                        <div style={{ fontSize: 12, color: SILVER, display: 'flex', gap: 12 }}>
-                          <span>Coach : {b.coach?.username ?? '—'}</span>
-                          {b.scheduled_at && (
-                            <span style={{ color: EMER }}>{fmtDT(b.scheduled_at)}</span>
-                          )}
-                        </div>
-                      </div>
-                      <ChevronDown size={16} color={SILVER} style={{ flexShrink: 0, transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }} />
+                  {!expired && (
+                    <button type="button" className="pl-btn pl-btn-accent" onClick={() => router.push(`/schedule?coach_id=${b.coach_id}&formation_id=${b.formation_id}`)}>
+                      Choisir un créneau<ArrowRight size={14} aria-hidden="true" />
                     </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
-                    {/* Detail panel */}
-                    {isOpen && (() => {
-                      const isPastSession = !!b.scheduled_at && new Date(b.scheduled_at) < new Date()
-                      return (
-                        <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)' }}>
-                          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+      {pastAll.length > 0 && (
+        <section aria-labelledby="pl-history" className="pl-section">
+          <h2 id="pl-history" className="pl-h2">Historique <span className="pl-count">{pastAll.length}</span></h2>
+          <ol className="pl-timeline">
+            {pastAll.map(b => (
+              <li key={b.id} className={CLOSED_LABEL[b.status] ? 'pl-past is-closed' : 'pl-past'}>
+                <span className="pl-dot" aria-hidden="true" />
+                <div className="pl-past-head">
+                  <span className="pl-item-title">{b.scheduled_at ? dayLabel(b.scheduled_at) : 'Séance'}</span>
+                  <span className="pl-item-sub">{b.coach?.username ?? 'Coach'} · {b.formation?.title ?? 'Coaching'}</span>
+                  {CLOSED_LABEL[b.status] && <span className="pl-tag">{CLOSED_LABEL[b.status]}</span>}
+                </div>
+                {b.coach_feedback && (
+                  <blockquote className="pl-feedback">
+                    <p>{b.coach_feedback}</p>
+                    <footer>Retour de {b.coach?.username ?? 'ton coach'}</footer>
+                  </blockquote>
+                )}
+                {!CLOSED_LABEL[b.status] && <Link href={`/coaching/${b.id}`} className="pl-link">Notes de séance<ArrowRight size={13} aria-hidden="true" /></Link>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-                            {/* Coach card — clickable */}
-                            <button
-                              onClick={() => router.push(`/coaches/${b.coach_id}`)}
-                              style={{ flex: '1 1 160px', background: 'color-mix(in srgb, var(--brand) 4%, transparent)', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', textAlign: 'left', transition: 'border-color 0.15s', }}
-                              onMouseEnter={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 31%, transparent)`)}
-                              onMouseLeave={e => (e.currentTarget.style.borderColor = 'color-mix(in srgb, var(--brand) 7%, transparent)')}
-                            >
-                              {b.coach?.avatar_url
-                                ? <Image src={b.coach.avatar_url} alt="" width={36} height={36} sizes="36px" style={{ borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }} />
-                                : (
-                                  <div style={{ width: 36, height: 36, borderRadius: '50%', background: `color-mix(in srgb, ${PURPLE} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${PURPLE} 25%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, fontSize: 12, fontWeight: 700, color: PURPLE }}>
-                                    {initials}
-                                  </div>
-                                )
-                              }
-                              <div>
-                                <div style={{ fontSize: 11, color: SILVER, marginBottom: 2 }}>Coach</div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: CREAM }}>{b.coach?.username ?? '—'}</div>
-                              </div>
-                            </button>
+      {purchases.length > 0 && (
+        <section aria-labelledby="pl-content" className="pl-section">
+          <h2 id="pl-content" className="pl-h2">Formations et vidéos <span className="pl-count">{purchases.length}</span></h2>
+          <ul className="pl-cards">
+            {purchases.map(p => {
+              const isVideo = p.formation?.content_type === 'video'
+              return (
+                <li key={p.id}>
+                  <Link href={`/formations/${p.formation?.id}/learn`} className="pl-card">
+                    <span className="pl-card-media">
+                      {p.formation?.thumbnail_url
+                        ? <Image src={p.formation.thumbnail_url} alt="" fill sizes="(min-width: 860px) 260px, 50vw" style={{ objectFit: 'cover' }} />
+                        : <span className="pl-card-fallback" aria-hidden="true">{isVideo ? <Video size={28} /> : <BookOpen size={28} />}</span>}
+                      <span className="pl-card-type">{isVideo ? 'Vidéo' : 'Formation'}</span>
+                    </span>
+                    <span className="pl-card-body">
+                      <span className="pl-card-title">{p.formation?.title ?? 'Formation'}</span>
+                      <span className="pl-item-sub">{p.coach?.username ?? ''}</span>
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
-                            {/* Date/time card */}
-                            {b.scheduled_at && (
-                              <div style={{ flex: '1 1 160px', background: 'color-mix(in srgb, var(--brand) 4%, transparent)', borderRadius: 10, border: '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', padding: '12px 14px' }}>
-                                <div style={{ fontSize: 11, color: SILVER, marginBottom: 4 }}>Date & heure</div>
-                                <div style={{ fontSize: 13, fontWeight: 700, color: isPastSession ? SILVER : EMER }}>{fmtDT(b.scheduled_at)}</div>
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Meeting link or notes */}
-                          {isPastSession ? (
-                            <button
-                              onClick={() => router.push(`/coaching/${b.id}`)}
-                              style={{ marginTop: 10, width: '100%', background: 'color-mix(in srgb, var(--brand) 7%, transparent)', borderRadius: 10, border: `1px solid color-mix(in srgb, ${PURPLE} 19%, transparent)`, padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', transition: 'border-color 0.15s' }}
-                              onMouseEnter={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 33%, transparent)`)}
-                              onMouseLeave={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 19%, transparent)`)}
-                            >
-                              <FileText size={15} color={PURPLE} style={{ flexShrink: 0 }} />
-                              <span style={{ fontSize: 13, fontWeight: 700, color: PURPLE }}>Voir mes notes de coaching</span>
-                              <ArrowRight size={12} color={PURPLE} style={{ marginLeft: 'auto' }} />
-                            </button>
-                          ) : (
-                            <div style={{ marginTop: 10, background: 'color-mix(in srgb, var(--brand) 4%, transparent)', borderRadius: 10, border: b.meeting_url ? `1px solid color-mix(in srgb, ${CYAN} 19%, transparent)` : '1px solid color-mix(in srgb, var(--brand) 7%, transparent)', padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
-                              <Link2 size={15} color={b.meeting_url ? CYAN : SILVER} style={{ flexShrink: 0 }} />
-                              {b.meeting_url ? (
-                                <a href={b.meeting_url} target="_blank" rel="noopener noreferrer"
-                                  style={{ fontSize: 13, fontWeight: 700, color: CYAN, textDecoration: 'none', wordBreak: 'break-all' }}>
-                                  Rejoindre la session
-                                </a>
-                              ) : (
-                                <span style={{ fontSize: 13, color: SILVER }}>Lien de session — partagé par le coach avant la séance</span>
-                              )}
-                            </div>
-                          )}
-                          {!isPastSession && (
-                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
-                              <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })()}
-                  </Card>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Past sessions (past scheduled + completed) */}
-        {pastAll.length > 0 && (
-          <div style={{ marginBottom: 36 }}>
-            <SectionLabel text="Passées" color={CYAN} count={pastAll.length} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {pastAll.map(b => (
-                <Card key={b.id}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                    <div style={{ width: 36, height: 36, borderRadius: 9, background: `color-mix(in srgb, ${CYAN} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${CYAN} 19%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <CheckCircle size={16} color={CYAN} />
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 3 }}>
-                        <span style={{ fontSize: 14, fontWeight: 700, color: CREAM }}>{b.formation?.title ?? 'Session coaching'}</span>
-                        <StatusBadge status={b.status} />
-                      </div>
-                      <span style={{ fontSize: 12, color: SILVER }}>
-                        Coach : {b.coach?.username ?? '—'}
-                        {b.scheduled_at && <> · <span style={{ color: SILVER }}>{fmtDT(b.scheduled_at)}</span></>}
-                      </span>
-                    </div>
-                    {!CLOSED_LABEL[b.status] && <button
-                      onClick={() => router.push(`/coaching/${b.id}`)}
-                      style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, background: `color-mix(in srgb, ${PURPLE} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${PURPLE} 19%, transparent)`, color: PURPLE, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0, transition: 'border-color 0.15s' }}
-                      onMouseEnter={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 33%, transparent)`)}
-                      onMouseLeave={e => (e.currentTarget.style.borderColor = `color-mix(in srgb, ${PURPLE} 19%, transparent)`)}
-                    >
-                      <FileText size={12} /> Notes
-                    </button>}
-                  </div>
-                </Card>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Formations & vidéos */}
-        {purchases.length > 0 && (
-          <div style={{ marginBottom: 36 }}>
-            <SectionLabel text="Formations & vidéos" color={PURPLE} count={purchases.length} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {purchases.map(p => {
-                const ct   = p.formation?.content_type ?? 'formation'
-                const Icon = ct === 'video' ? Video : BookOpen
-                const col  = ct === 'video' ? CYAN : PURPLE
-                return (
-                  <Card key={p.id}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-                      <div style={{ width: 36, height: 36, borderRadius: 9, background: `color-mix(in srgb, ${col} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${col} 19%, transparent)`, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Icon size={16} color={col} />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <span style={{ fontSize: 14, fontWeight: 700, color: CREAM, display: 'block', marginBottom: 2 }}>
-                          {p.formation?.title ?? 'Formation'}
-                        </span>
-                        <span style={{ fontSize: 12, color: SILVER }}>{p.coach?.username ?? '—'}</span>
-                      </div>
-                      <button
-                        onClick={() => router.push(`/formations/${p.formation?.id}/learn`)}
-                        style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 8, background: `color-mix(in srgb, ${col} 8%, transparent)`, border: `1px solid color-mix(in srgb, ${col} 19%, transparent)`, color: col, fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0 }}
-                      >
-                        Accéder <ArrowRight size={11} />
-                      </button>
-                    </div>
-                  </Card>
-                )
-              })}
-            </div>
-          </div>
-        )}
-
-        {/* Empty */}
-        {bookings.length === 0 && purchases.length === 0 && (
-          <div style={{ textAlign: 'center', padding: '80px 0' }}>
-            <Calendar size={40} color={SILVER} style={{ opacity: 0.2, marginBottom: 16 }} />
-            <p style={{ color: SILVER, fontSize: 14, marginBottom: 6 }}>Aucun achat pour l&apos;instant</p>
-            <button onClick={() => router.push('/formations')} style={{ marginTop: 16, padding: '10px 24px', background: `${PURPLE}`, border: 'none', borderRadius: 10, color: 'var(--on-brand)', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
-              Explorer la marketplace
-            </button>
-          </div>
-        )}
-      </div>
+      {isEmpty && (
+        <div className="pl-empty">
+          <Calendar size={36} aria-hidden="true" />
+          <p>Aucune séance ni formation pour l’instant.</p>
+          <Link href="/formations" className="pl-btn pl-btn-accent">Explorer la marketplace<ArrowRight size={14} aria-hidden="true" /></Link>
+        </div>
+      )}
     </div>
   )
 }

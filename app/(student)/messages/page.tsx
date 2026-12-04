@@ -1,9 +1,10 @@
 'use client'
 import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import { useUser } from '@/hooks/useUser'
-import { Send, Search, MessageSquare, Inbox, Check, CheckCheck, Plus, Paperclip, FileText } from 'lucide-react'
+import { Send, Search, MessageSquare, Inbox, Check, CheckCheck, Plus, Paperclip, FileText, CalendarDays } from 'lucide-react'
 import FourAcesLoader from '@/components/FourAcesLoader'
 
 const BG       = 'var(--bg)'
@@ -12,8 +13,8 @@ const PANEL_HI = 'color-mix(in srgb, var(--brand) 4%, transparent)'
 const CREAM    = 'var(--text)'
 const SILVER   = 'var(--text-2)'
 const MUTED    = 'var(--text-3)'
-const VIOLET   = 'var(--brand)'
-const CYAN     = 'var(--brand)'
+const VIOLET   = 'var(--accent)'
+const CYAN     = 'var(--accent)'
 const BORDER   = 'color-mix(in srgb, var(--overlay) 6%, transparent)'
 const BORDER_S = 'color-mix(in srgb, var(--overlay) 10%, transparent)'
 
@@ -97,7 +98,7 @@ function Avatar({ name, src, size = 40, ring }: { name?: string | null; src?: st
       width: size, height: size, borderRadius: '50%',
       background: `${VIOLET}`,
       display: 'flex', alignItems: 'center', justifyContent: 'center',
-      color: 'var(--on-brand)', fontWeight: 700, fontSize: Math.round(size * 0.42),
+      color: 'var(--on-accent)', fontWeight: 700, fontSize: Math.round(size * 0.42),
       flexShrink: 0, overflow: 'hidden', position: 'relative',
       boxShadow: ring ? 'none' : undefined,
     }}>
@@ -139,6 +140,7 @@ export default function StudentMessagesPage() {
   const [draft,         setDraft]         = useState('')
   const [sending,       setSending]       = useState(false)
   const [search,        setSearch]        = useState('')
+  const [nextByCoach,   setNextByCoach]   = useState<Record<string, string>>({})   // prochaine séance planifiée, par coach
 
   const [uploading, setUploading] = useState(false)
   const scrollRef    = useRef<HTMLDivElement | null>(null)
@@ -173,6 +175,15 @@ export default function StudentMessagesPage() {
       coachProfiles = (profs ?? []) as CoachLite[]
     }
     setCoaches(coachProfiles)
+
+    // Prochaine séance planifiée avec chaque coach, affichée dans l'en-tête de la conversation
+    const { data: upcoming } = await supabase
+      .from('bookings').select('coach_id, scheduled_at')
+      .eq('student_id', user.id).eq('status', 'scheduled').gt('scheduled_at', new Date().toISOString())
+      .order('scheduled_at', { ascending: true })
+    const firstByCoach: Record<string, string> = {}
+    for (const row of upcoming ?? []) if (row.scheduled_at && !firstByCoach[row.coach_id]) firstByCoach[row.coach_id] = row.scheduled_at
+    setNextByCoach(firstByCoach)
 
     // 2) Tous les messages de cet élève
     const { data: msgs } = await supabase
@@ -378,6 +389,11 @@ export default function StudentMessagesPage() {
           .smsg-layout { flex-direction: column !important; }
           .smsg-sidebar { width: 100% !important; flex: 0 0 36% !important; border-right: none !important; border-bottom: 1px solid color-mix(in srgb, var(--overlay) 8%, transparent); min-height: 0; overflow: hidden; }
         }
+        .smsg-next { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border-radius: 99px; color: var(--accent-text); font-size: 12px; text-decoration: none; white-space: nowrap; background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+        .smsg-next b { font-weight: 700; }
+        .smsg-profile { padding: 7px 12px; border-radius: 99px; color: var(--text-2); font-size: 12px; font-weight: 600; text-decoration: none; border: 1px solid var(--border-strong); }
+        @media (hover: hover) and (pointer: fine) { .smsg-profile:hover { background: var(--surface-2); color: var(--text); } .smsg-next:hover { border-color: var(--accent); } }
+        @media (max-width: 560px) { .smsg-next span { display: none; } }
         @keyframes op-shimmer { 0%{background-position:-240px 0} 100%{background-position:240px 0} }
         .op-shimmer { background-image:linear-gradient(90deg,color-mix(in srgb, var(--brand) 3%, transparent) 0%,color-mix(in srgb, var(--brand) 8%, transparent) 50%,color-mix(in srgb, var(--brand) 3%, transparent) 100%); background-size:480px 100%; animation:op-shimmer 1.4s linear infinite; }
         @keyframes op-pop { from{transform:translateY(4px) scale(0.98);opacity:0} to{transform:translateY(0) scale(1);opacity:1} }
@@ -451,7 +467,7 @@ export default function StudentMessagesPage() {
                         </p>
                       )}
                       {conv.unread > 0 && (
-                        <span style={{ minWidth: 18, height: 18, padding: '0 6px', borderRadius: 10, background: CYAN, color: 'var(--on-brand)', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        <span style={{ minWidth: 18, height: 18, padding: '0 6px', borderRadius: 10, background: CYAN, color: 'var(--on-accent)', fontSize: 10, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                           {conv.unread > 99 ? '99+' : conv.unread}
                         </span>
                       )}
@@ -491,6 +507,13 @@ export default function StudentMessagesPage() {
                 <div style={{ fontSize: 14, fontWeight: 700, color: CREAM, letterSpacing: '-0.2px' }}>{activeConv.coach.username ?? 'Coach'}</div>
                 <div style={{ fontSize: 11, color: SILVER, marginTop: 2 }}>Coach · conversation privée</div>
               </div>
+              {nextByCoach[activeConv.coach.id] && (
+                <Link href="/schedule" className="smsg-next">
+                  <CalendarDays size={14} aria-hidden="true" />
+                  <span>Prochaine séance <b>{new Date(nextByCoach[activeConv.coach.id]).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} · {new Date(nextByCoach[activeConv.coach.id]).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</b></span>
+                </Link>
+              )}
+              <Link href={`/coaches/${activeConv.coach.id}`} className="smsg-profile">Profil</Link>
             </header>
 
             {/* Thread */}
@@ -534,7 +557,7 @@ export default function StudentMessagesPage() {
                                   borderBottomRightRadius: mine && isLastRun ? 5 : 18,
                                   borderBottomLeftRadius:  !mine && isLastRun ? 5 : 18,
                                   background: mine ? `${CYAN}` : 'color-mix(in srgb, var(--overlay) 6%, transparent)',
-                                  color: mine ? 'var(--on-brand)' : CREAM,
+                                  color: mine ? 'var(--on-accent)' : CREAM,
                                   fontSize: 14, lineHeight: 1.45, wordBreak: 'break-word', whiteSpace: 'pre-wrap',
                                   opacity: m.pending ? 0.65 : 1,
                                   boxShadow: 'none',
@@ -589,7 +612,7 @@ export default function StudentMessagesPage() {
                   onInput={e => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px' }}
                 />
                 <button onClick={handleSend} disabled={!draft.trim() || sending} aria-label="Envoyer"
-                  style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 12, border: 'none', background: !draft.trim() || sending ? 'color-mix(in srgb, var(--overlay) 5%, transparent)' : `${CYAN}`, color: !draft.trim() || sending ? MUTED : 'var(--on-brand)', cursor: !draft.trim() || sending ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 0.12s,background 0.15s', boxShadow: !draft.trim() || sending ? 'none' : 'none' }}
+                  style={{ width: 38, height: 38, flexShrink: 0, borderRadius: 12, border: 'none', background: !draft.trim() || sending ? 'color-mix(in srgb, var(--overlay) 5%, transparent)' : `${CYAN}`, color: !draft.trim() || sending ? MUTED : 'var(--on-accent)', cursor: !draft.trim() || sending ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'transform 0.12s,background 0.15s', boxShadow: !draft.trim() || sending ? 'none' : 'none' }}
                   onMouseDown={e => { if (!sending && draft.trim()) e.currentTarget.style.transform = 'scale(0.94)' }}
                   onMouseUp={e => { e.currentTarget.style.transform = 'scale(1)' }}
                   onMouseLeave={e => { e.currentTarget.style.transform = 'scale(1)' }}
