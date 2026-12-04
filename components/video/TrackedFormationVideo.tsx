@@ -47,7 +47,7 @@ export default function TrackedFormationVideo({ formationId, userId, url, title,
             poster={poster}
             startAt={startAt}
             target={{ formationId, lessonId: null }}
-            initial={{ ranges: row?.watched_ranges ?? [], completed: row?.completed ?? false }}
+            initial={{ ranges: row?.watched_ranges ?? [], completed: row?.completed ?? false, duration: row?.duration_seconds ?? null }}
             onCompleted={() => setDone(true)}
           />
         )}

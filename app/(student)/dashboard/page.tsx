@@ -153,7 +153,8 @@ export default function StudentDashboard() {
           supabase.from('formation_progress')
             .select('formation_id, lesson_id')
             .eq('user_id', uid)
-            .eq('completed', true),
+            .eq('completed', true)
+            .not('lesson_id', 'is', null), // une vidéo seule validée n'est pas une leçon
           supabase.from('messages')
             .select('sender_id, receiver_id, content, created_at')
             .or(`sender_id.eq.${uid},receiver_id.eq.${uid}`)
@@ -170,7 +171,7 @@ export default function StudentDashboard() {
           // Positions de lecture (sql/video-progress.sql) : reprise et avancement des vidéos
           supabase.from('formation_progress')
             .select(`formation_id, lesson_id, completed, position_seconds, duration_seconds, watched_seconds, updated_at,
-              lesson:formation_lessons(title), formation:formations(title)`)
+              lesson:formation_lessons(title), formation:formations(title, price)`)
             .eq('user_id', uid)
             .order('updated_at', { ascending: false })
             .limit(30),
@@ -215,7 +216,13 @@ export default function StudentDashboard() {
 
         const watchRows = (videoRows ?? []) as any[]
         const videoOf = new Map<string, any>(watchRows.filter((row) => row.lesson_id === null).map((row) => [row.formation_id, row]))
-        const toResume = watchRows.find((row) => !row.completed && resumeAt(row.position_seconds, row.duration_seconds) > 0)
+        // Seulement un contenu encore accessible : acheté et non remboursé (pRows), ou gratuit
+        const owned = new Set((pRows ?? []).map((row: any) => row.formation_id))
+        const accessible = (row: any) => {
+          const formation = Array.isArray(row.formation) ? row.formation[0] : row.formation
+          return owned.has(row.formation_id) || Number(formation?.price ?? 1) === 0
+        }
+        const toResume = watchRows.find((row) => !row.completed && resumeAt(row.position_seconds, row.duration_seconds) > 0 && accessible(row))
         if (toResume) {
           const lesson = Array.isArray(toResume.lesson) ? toResume.lesson[0] : toResume.lesson
           const formation = Array.isArray(toResume.formation) ? toResume.formation[0] : toResume.formation

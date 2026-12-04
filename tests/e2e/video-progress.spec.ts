@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import {
   COMPLETE_RATIO, MAX_RANGES, SEEK_JUMP_SECONDS, addPlayback, capRanges, formatTimecode, isWatched, maxPlaybackJump, mergeRanges,
-  resumeAt, sanitizeRanges, watchedRatio, watchedSeconds,
+  resumeAt, sameVideoDuration, sanitizeRanges, watchedRatio, watchedSeconds,
 } from '../../lib/video-progress'
 
 /* Progression vidéo : plages regardées, validation à 90 %, reprise.
@@ -92,10 +92,20 @@ test.describe('Progression vidéo : données reçues du navigateur', () => {
     expect(sanitizeRanges(Array.from({ length: MAX_RANGES * 2 + 1 }, (_, i) => [i * 10, i * 10 + 1]), 100000)).toBeNull()
   })
 
-  test('trop de plages : fusionnées jusqu’au plafond, sans perdre de visionnage', () => {
-    const many = Array.from({ length: MAX_RANGES + 50 }, (_, i): [number, number] => [i * 4, i * 4 + 1])
+  test('trop de plages : plafonnées en gardant les plus longues, sans jamais compter un passage sauté', () => {
+    const many = Array.from({ length: MAX_RANGES + 50 }, (_, i): [number, number] => [i * 4, i * 4 + (i % 2 ? 1 : 2)])
     const capped = capRanges(many)
     expect(capped.length).toBeLessThanOrEqual(MAX_RANGES)
-    expect(watchedSeconds(capped)).toBeGreaterThanOrEqual(watchedSeconds(many))
+    expect(watchedSeconds(capped)).toBeLessThanOrEqual(watchedSeconds(many))
+    // Survol d'une vidéo de 2 h : 2 s regardées toutes les 12 s → environ 17 %, jamais validée
+    const skim = Array.from({ length: 600 }, (_, i): [number, number] => [i * 12, i * 12 + 2])
+    expect(isWatched(capRanges(skim), 7200)).toBe(false)
+  })
+
+  test('même vidéo si la durée concorde, sinon remplacée', () => {
+    expect(sameVideoDuration(600, 603)).toBe(true)
+    expect(sameVideoDuration(3600, 3650)).toBe(true)
+    expect(sameVideoDuration(3600, 1200)).toBe(false)
+    expect(sameVideoDuration(null, 1200)).toBe(true)
   })
 })

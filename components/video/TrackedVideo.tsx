@@ -7,7 +7,11 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { parseVideoUrl, withEmbedParams } from '@/lib/video-url'
 import { useWatchProgress, type WatchInitial, type WatchSnapshot, type WatchTarget } from './useWatchProgress'
 
-export interface TrackedVideoHandle { seek: (seconds: number) => void }
+export interface TrackedVideoHandle {
+  seek: (seconds: number) => void
+  /** Envoie la progression non enregistrée, avant de passer à un autre lecteur. */
+  flush: () => void
+}
 
 export interface TrackedVideoProps {
   url: string
@@ -83,16 +87,25 @@ export default function TrackedVideo({
   const nativeVideo = useRef<HTMLVideoElement>(null)
   // Position de départ figée au montage : la reprise ne se rejoue pas quand la progression avance
   const [start] = useState(startAt)
+  // Fichier : position voulue au chargement des métadonnées (« Recommencer » avant la lecture sur iOS)
+  const nativeStart = useRef(start)
   const [failed, setFailed] = useState(false)
 
   useImperativeHandle(ref, () => ({
     seek: (seconds: number) => {
       const to = Math.max(0, seconds)
       trackRef.current.onSeeked()
-      if (provider === 'youtube') ytPlayer.current?.seekTo(to, true)
-      else if (provider === 'vimeo') vimeoFrame.current?.contentWindow?.postMessage({ method: 'setCurrentTime', value: to }, VIMEO_ORIGIN)
-      else if (nativeVideo.current) nativeVideo.current.currentTime = to
+      if (provider === 'youtube') {
+        // seekTo n'existe qu'après onReady
+        if (typeof ytPlayer.current?.seekTo === 'function') ytPlayer.current.seekTo(to, true)
+      } else if (provider === 'vimeo') {
+        vimeoFrame.current?.contentWindow?.postMessage({ method: 'setCurrentTime', value: to }, VIMEO_ORIGIN)
+      } else {
+        nativeStart.current = to
+        if (nativeVideo.current) nativeVideo.current.currentTime = to
+      }
     },
+    flush: () => trackRef.current.flush(),
   }), [provider])
 
   /* YouTube */
@@ -127,11 +140,13 @@ export default function TrackedVideo({
         events: {
           onStateChange: ({ data }: { data: number }) => {
             if (data === YT.PlayerState.PLAYING) {
-              sample(false) // point de départ de la plage, sans compter le saut éventuel
+              // Point de départ de la plage, sans compter le saut éventuel qui précède
+              trackRef.current.onSeeked(); sample(true)
               stopPoll()
               poll = setInterval(() => sample(true), POLL_MS)
             } else if (data === YT.PlayerState.PAUSED) {
-              stopPoll(); sample(false); trackRef.current.onPause()
+              // Le bout lu depuis le dernier relevé compte (l'écart toléré écarte un saut)
+              stopPoll(); sample(true); trackRef.current.onPause()
             } else if (data === YT.PlayerState.ENDED) {
               stopPoll(); trackRef.current.onEnded(); endedRef.current?.()
             } else if (data === YT.PlayerState.BUFFERING) {
@@ -164,7 +179,8 @@ export default function TrackedVideo({
     const frame = vimeoFrame.current
     const send = (method: string, value?: unknown) => frame?.contentWindow?.postMessage(value === undefined ? { method } : { method, value }, VIMEO_ORIGIN)
     let lastSeconds = 0
-    let playing = false
+    // Inconnu tant qu'aucun « play » n'est arrivé : en lecture automatique, il peut partir avant l'abonnement
+    let playing: boolean | null = null
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== VIMEO_ORIGIN || event.source !== frame?.contentWindow) return
       const message = readVimeoMessage(event.data)
@@ -178,14 +194,16 @@ export default function TrackedVideo({
           break
         case 'play':
           playing = true
-          if (typeof seconds === 'number') trackRef.current.onTime(seconds, duration, false)
+          trackRef.current.onSeeked()
+          if (typeof seconds === 'number') trackRef.current.onTime(seconds, duration, true)
           break
         case 'timeupdate':
+          if (playing === null) playing = true // timeupdate n'arrive qu'en lecture
           if (typeof seconds === 'number') { lastSeconds = seconds; trackRef.current.onTime(seconds, duration, playing) }
           break
         case 'pause':
+          trackRef.current.onTime(typeof seconds === 'number' ? seconds : lastSeconds, duration, playing === true)
           playing = false
-          trackRef.current.onTime(typeof seconds === 'number' ? seconds : lastSeconds, duration, false)
           trackRef.current.onPause()
           break
         case 'seeked':
@@ -236,11 +254,11 @@ export default function TrackedVideo({
       autoPlay={autoPlay}
       poster={poster ?? undefined}
       style={FILL}
-      onLoadedMetadata={() => { if (start > 0 && video.current) video.current.currentTime = start }}
-      onPlay={() => { if (video.current) track.onTime(video.current.currentTime, video.current.duration, false) }}
+      onLoadedMetadata={() => { if (nativeStart.current > 0 && video.current) video.current.currentTime = nativeStart.current }}
+      onPlay={() => { const v = video.current; track.onSeeked(); if (v) track.onTime(v.currentTime, v.duration, true) }}
       onTimeUpdate={() => { const v = video.current; if (v) track.onTime(v.currentTime, v.duration, !v.paused && !v.seeking) }}
       onSeeking={() => track.onSeeked()}
-      onPause={() => { const v = video.current; if (v) track.onTime(v.currentTime, v.duration, false); track.onPause() }}
+      onPause={() => { const v = video.current; if (v && !v.seeking) track.onTime(v.currentTime, v.duration, true); track.onPause() }}
       onEnded={() => { track.onEnded(); onEnded?.() }}
     />
   )

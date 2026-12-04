@@ -104,13 +104,16 @@ export function sanitizeRanges(input: unknown, duration: number): Range[] | null
   return capRanges(mergeRanges(pairs))
 }
 
-/** Au-delà de MAX_RANGES, fusionne les plages les plus proches (le total regardé ne peut qu'augmenter légèrement). */
+/** Au-delà de MAX_RANGES, garde les plages les plus longues : on peut sous-compter un peu, jamais compter
+    comme regardé un passage sauté (combler les trous validerait une vidéo survolée). */
 export function capRanges(ranges: readonly Range[]): Range[] {
-  let current = mergeRanges(ranges)
-  let gap = 2
-  while (current.length > MAX_RANGES) {
-    current = mergeRanges(current, gap)
-    gap *= 2
-  }
-  return current
+  const merged = mergeRanges(ranges)
+  if (merged.length <= MAX_RANGES) return merged
+  return mergeRanges([...merged].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, MAX_RANGES))
+}
+
+/** Même vidéo si les durées concordent (à 5 s ou 2 % près). Sinon le coach l'a remplacée : l'ancien visionnage ne compte plus. */
+export function sameVideoDuration(previous: number | null | undefined, current: number): boolean {
+  if (!previous || previous <= 0 || !current || current <= 0) return true
+  return Math.abs(previous - current) <= Math.max(5, current * 0.02)
 }

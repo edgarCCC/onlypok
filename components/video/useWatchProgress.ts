@@ -4,11 +4,16 @@
    regardées (lib/video-progress.ts), valide la vidéo à 90 % et envoie la progression à POST /api/progress :
    toutes les 15 s de lecture, à la pause, à la fin, à la validation, et à la fermeture de la page (fetch keepalive). */
 import { useCallback, useEffect, useRef } from 'react'
-import { addPlayback, isWatched, maxPlaybackJump, watchedRatio, type Range } from '@/lib/video-progress'
+import { addPlayback, capRanges, isWatched, maxPlaybackJump, sameVideoDuration, watchedRatio, type Range } from '@/lib/video-progress'
 
 export interface WatchTarget { formationId: string; lessonId: string | null }
-export interface WatchSnapshot { position: number; duration: number; ratio: number; completed: boolean }
-export interface WatchInitial { ranges?: readonly Range[] | null; completed?: boolean }
+export interface WatchSnapshot { position: number; duration: number; ratio: number; completed: boolean; ranges: Range[] }
+export interface WatchInitial {
+  ranges?: readonly Range[] | null
+  completed?: boolean
+  /** Durée enregistrée avec ces plages : si la vidéo a changé de durée, elles ne valent plus. */
+  duration?: number | null
+}
 
 const FLUSH_EVERY_PLAYED_SECONDS = 15
 const ENDPOINT = '/api/progress'
@@ -17,9 +22,9 @@ export interface WatchProgressOptions {
   /** Sans cible (aperçu, élève non connecté), rien n'est suivi ni envoyé. */
   target: WatchTarget | null
   initial?: WatchInitial
-  /** Appelé une fois, quand la vidéo passe le seuil de validation. */
+  /** Appelé une fois, quand la vidéo passe le seuil de validation (ici ou d'après le serveur). */
   onCompleted?: () => void
-  /** Appelé à chaque envoi : position et part regardée, pour l'affichage. */
+  /** Appelé à chaque envoi : position, plages et part regardée, pour l'affichage et le prochain montage. */
   onProgress?: (snapshot: WatchSnapshot) => void
 }
 
@@ -28,11 +33,14 @@ export interface WatchProgressHandlers {
   onPause: () => void
   onEnded: () => void
   onSeeked: () => void
+  /** Envoie tout de suite ce qui n'est pas encore enregistré (avant de passer à un autre lecteur). */
+  flush: () => void
 }
 
 export function useWatchProgress({ target, initial, onCompleted, onProgress }: WatchProgressOptions): WatchProgressHandlers {
   const ranges = useRef<Range[]>([...(initial?.ranges ?? [])])
   const completed = useRef(Boolean(initial?.completed))
+  const initialDuration = useRef(initial?.duration ?? null)
   const last = useRef<number | null>(null)
   const lastWall = useRef(0)
   const position = useRef(0)
@@ -44,35 +52,65 @@ export function useWatchProgress({ target, initial, onCompleted, onProgress }: W
   const callbacks = useRef({ onCompleted, onProgress })
   useEffect(() => { targetRef.current = target; callbacks.current = { onCompleted, onProgress } })
 
-  const payload = useCallback((): string | null => {
-    const current = targetRef.current
-    if (!current || duration.current <= 0) return null
-    return JSON.stringify({
-      formationId: current.formationId,
-      lessonId: current.lessonId,
-      position: Math.min(position.current, duration.current),
-      duration: duration.current,
-      ranges: ranges.current,
-    })
+  /* « Marquer comme non vue » : le serveur a remis le visionnage à zéro ; on oublie ce que le lecteur tenait,
+     sans rien renvoyer, sinon les anciennes plages revalideraient la vidéo au prochain envoi. */
+  const wasCompleted = useRef(Boolean(initial?.completed))
+  const isCompleted = Boolean(initial?.completed)
+  useEffect(() => {
+    if (wasCompleted.current && !isCompleted) {
+      ranges.current = []
+      completed.current = false
+      dirty.current = false
+      playedSinceFlush.current = 0
+      last.current = null
+    }
+    wasCompleted.current = isCompleted
+  }, [isCompleted])
+
+  const markCompleted = useCallback(() => {
+    if (completed.current) return
+    completed.current = true
+    callbacks.current.onCompleted?.()
   }, [])
 
-  /** Envoi en fetch keepalive : la requête part même si la page se ferme (pagehide), en JSON comme la route l'exige. */
   const flush = useCallback(() => {
-    if (!dirty.current) return
-    const body = payload()
-    if (!body) return
+    const current = targetRef.current
+    if (!dirty.current || !current || duration.current <= 0) return
+    const sent = capRanges(ranges.current)
+    ranges.current = sent
     dirty.current = false
     playedSinceFlush.current = 0
     flushedPosition.current = position.current
-    callbacks.current.onProgress?.({ position: position.current, duration: duration.current, ratio: watchedRatio(ranges.current, duration.current), completed: completed.current })
-    fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true })
-      .then((res) => { if (!res.ok && res.status !== 401 && res.status !== 403) dirty.current = true })
+    callbacks.current.onProgress?.({
+      position: position.current, duration: duration.current, ranges: sent,
+      ratio: watchedRatio(sent, duration.current), completed: completed.current,
+    })
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({
+        formationId: current.formationId, lessonId: current.lessonId,
+        position: Math.min(position.current, duration.current), duration: duration.current, ranges: sent,
+      }),
+    })
+      .then(async (res) => {
+        // Seuls une panne serveur ou un trop-plein de requêtes valent un nouvel essai ; une requête refusée ne réussira pas mieux
+        if (!res.ok) { if (res.status >= 500 || res.status === 429) dirty.current = true; return }
+        const body = await res.json().catch(() => null) as { completed?: boolean } | null
+        // Le serveur additionne les plages de toutes les séances : il peut valider avant le navigateur
+        if (body?.completed) markCompleted()
+      })
       .catch(() => { dirty.current = true }) // réseau coupé : renvoyé au prochain envoi
-  }, [payload])
+  }, [markCompleted])
 
   const onTime = useCallback((seconds: number, total: number, playing: boolean) => {
     if (!Number.isFinite(seconds) || seconds < 0) return
-    if (Number.isFinite(total) && total > 0) duration.current = total
+    if (Number.isFinite(total) && total > 0) {
+      // Première durée connue : la vidéo a-t-elle été remplacée depuis le dernier visionnage ?
+      if (duration.current <= 0 && !sameVideoDuration(initialDuration.current, total)) ranges.current = []
+      duration.current = total
+    }
     const wall = performance.now()
     if (playing && last.current !== null) {
       const delta = seconds - last.current
@@ -81,6 +119,7 @@ export function useWatchProgress({ target, initial, onCompleted, onProgress }: W
       if (delta > 0 && delta <= maxJump) {
         ranges.current = addPlayback(ranges.current, last.current, seconds, maxJump)
         playedSinceFlush.current += delta
+        dirty.current = true
       }
     }
     last.current = playing ? seconds : null
@@ -89,14 +128,13 @@ export function useWatchProgress({ target, initial, onCompleted, onProgress }: W
     if (Math.abs(seconds - flushedPosition.current) >= 1) dirty.current = true
     position.current = seconds
     if (!completed.current && isWatched(ranges.current, duration.current)) {
-      completed.current = true
+      markCompleted()
       dirty.current = true
-      callbacks.current.onCompleted?.()
       flush()
       return
     }
-    if (playedSinceFlush.current >= FLUSH_EVERY_PLAYED_SECONDS) { dirty.current = true; flush() }
-  }, [flush])
+    if (playedSinceFlush.current >= FLUSH_EVERY_PLAYED_SECONDS) flush()
+  }, [flush, markCompleted])
 
   const onPause = useCallback(() => { last.current = null; flush() }, [flush])
   const onSeeked = useCallback(() => { last.current = null }, [])
@@ -105,27 +143,23 @@ export function useWatchProgress({ target, initial, onCompleted, onProgress }: W
     if (last.current !== null && duration.current > 0) {
       ranges.current = addPlayback(ranges.current, last.current, duration.current, maxPlaybackJump((performance.now() - lastWall.current) / 1000))
       position.current = duration.current
+      dirty.current = true
     }
     last.current = null
-    dirty.current = true
-    if (!completed.current && isWatched(ranges.current, duration.current)) {
-      completed.current = true
-      callbacks.current.onCompleted?.()
-    }
+    if (!completed.current && isWatched(ranges.current, duration.current)) { markCompleted(); dirty.current = true }
     flush()
-  }, [flush])
+  }, [flush, markCompleted])
 
   useEffect(() => {
     const onHide = () => { if (document.visibilityState === 'hidden') flush() }
-    const onPageHide = () => flush()
     document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pagehide', flush)
     return () => {
       document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pagehide', flush)
       flush() // fermeture du lecteur ou changement de leçon
     }
   }, [flush])
 
-  return { onTime, onPause, onEnded, onSeeked }
+  return { onTime, onPause, onEnded, onSeeked, flush }
 }

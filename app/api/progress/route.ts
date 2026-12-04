@@ -3,7 +3,7 @@ import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { createServerSupabaseClient } from '@/lib/supabase/server'
 import { boolean, object, optional, readJsonBody, uuid, type Validator } from '@/lib/validate'
 import { hasActivePurchase } from '@/lib/purchase-access'
-import { MAX_DURATION_SECONDS, capRanges, isWatched, sanitizeRanges, watchedRatio, watchedSeconds } from '@/lib/video-progress'
+import { MAX_DURATION_SECONDS, capRanges, isWatched, sameVideoDuration, sanitizeRanges, watchedRatio, watchedSeconds } from '@/lib/video-progress'
 
 /* Progression d'une vidéo par l'élève connecté (sql/video-progress.sql).
    - Envoi automatique pendant la lecture : { formationId, lessonId|null, position, duration, ranges }.
@@ -95,9 +95,9 @@ export async function POST(req: Request) {
     const incoming = sanitizeRanges(ranges ?? [], total)
     if (!incoming) return NextResponse.json({ error: 'Plages de visionnage invalides.' }, { status: 400 })
     // Durée très différente : la vidéo a été remplacée par le coach, l'ancien visionnage ne vaut plus
-    const previousDuration = Number(existing?.duration_seconds ?? 0)
-    const sameVideo = !previousDuration || Math.abs(previousDuration - total) <= Math.max(5, total * 0.02)
-    const previous = sameVideo ? sanitizeRanges(existing?.watched_ranges ?? [], total) ?? [] : []
+    const previous = sameVideoDuration(Number(existing?.duration_seconds ?? 0), total)
+      ? sanitizeRanges(existing?.watched_ranges ?? [], total) ?? []
+      : []
     const merged = capRanges([...previous, ...incoming])
     done = Boolean(existing?.completed) || isWatched(merged, total)
     ratio = watchedRatio(merged, total)
@@ -106,8 +106,9 @@ export async function POST(req: Request) {
       duration_seconds: total,
       watched_ranges: merged,
       watched_seconds: watchedSeconds(merged, total),
-      completed: done,
-      completed_at: done ? existing?.completed_at ?? now : null,
+      // Un envoi automatique ne repasse jamais une vidéo à « non vue » : sans validation, les colonnes ne sont pas
+      // écrites, si bien qu'un envoi concurrent lu avant une validation ne l'efface pas
+      ...(done ? { completed: true, completed_at: existing?.completed_at ?? now } : {}),
     }
   }
 

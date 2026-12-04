@@ -41,6 +41,8 @@ export default function VideoStudio({ video, onClose, tracking, next }: {
   const embedUrl = getEmbedUrl(video.url)
   const isNative = !['youtube', 'vimeo'].includes(parseVideoUrl(video.url)?.provider ?? '')
   const playerRef = useRef<TrackedVideoHandle>(null)
+  // Fermer envoie d'abord la progression : la page reprend à la bonne position
+  const close = () => { playerRef.current?.flush(); onClose() }
   const [ended, setEnded] = useState(false)
   const [resumeChip, setResumeChip] = useState((tracking?.startAt ?? 0) > 0)
   const [justValidated, setJustValidated] = useState(false)
@@ -81,7 +83,7 @@ export default function VideoStudio({ video, onClose, tracking, next }: {
       .eq('video_url', video.url)
       .order('created_at', { ascending: true })
       .then(({ data }: { data: any }) => { if (data) setComments(data) })
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { playerRef.current?.flush(); onClose() } }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
@@ -151,7 +153,7 @@ export default function VideoStudio({ video, onClose, tracking, next }: {
           <h2 style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-2)', margin: 0, maxWidth: 480, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {video.title}
           </h2>
-          <button onClick={onClose} style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid color-mix(in srgb, var(--overlay) 10%, transparent)', background: 'transparent', color: S, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button onClick={close} style={{ width: 32, height: 32, borderRadius: 8, border: '1px solid color-mix(in srgb, var(--overlay) 10%, transparent)', background: 'transparent', color: S, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <X size={14} />
           </button>
         </div>
@@ -219,7 +221,7 @@ export default function VideoStudio({ video, onClose, tracking, next }: {
                       </button>
                       {next
                         ? <button type="button" className="vs-btn vs-btn-accent" onClick={next.onPlay}><Play size={14} aria-hidden="true" /> Lire la suite</button>
-                        : <button type="button" className="vs-btn" onClick={onClose}>Fermer</button>}
+                        : <button type="button" className="vs-btn" onClick={close}>Fermer</button>}
                     </span>
                   </>
                 ) : justValidated ? (

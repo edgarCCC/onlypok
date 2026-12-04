@@ -14,7 +14,7 @@ import FourAcesLoader from '@/components/FourAcesLoader'
 import VideoStudio from '@/components/VideoStudio'
 import { readFormationVideoUrl } from '@/lib/video-columns'
 import { hasActivePurchase } from '@/lib/purchase-access'
-import TrackedVideo, { type TrackedVideoProps } from '@/components/video/TrackedVideo'
+import TrackedVideo, { type TrackedVideoHandle, type TrackedVideoProps } from '@/components/video/TrackedVideo'
 import type { WatchSnapshot } from '@/components/video/useWatchProgress'
 import { formatTimecode, resumeAt, watchedRatio, type Range } from '@/lib/video-progress'
 
@@ -40,13 +40,14 @@ const PROGRESS_COLUMNS = 'lesson_id, completed, completed_at, position_seconds, 
 const progressKey = (row: Pick<ProgressRow, 'lesson_id'>, formationId: string) => row.lesson_id ?? formationId
 
 /* ── Inline video player ─────────────────────────────────────────────────── */
-function VideoPlayer({ url, title, thumbnailUrl, onFullscreen, tracking }: {
+function VideoPlayer({ url, title, thumbnailUrl, onFullscreen, tracking, playerRef }: {
   url: string | null
   title: string
   thumbnailUrl?: string | null
   typeColor: string
   onFullscreen: () => void
   tracking: Pick<TrackedVideoProps, 'target' | 'initial' | 'startAt' | 'onCompleted' | 'onProgress'>
+  playerRef: React.Ref<TrackedVideoHandle>
 }) {
   if (!url) return (
     <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden',
@@ -69,7 +70,7 @@ function VideoPlayer({ url, title, thumbnailUrl, onFullscreen, tracking }: {
   return (
     <div style={{ position: 'relative', marginBottom: 20 }}>
       <div style={{ position: 'relative', aspectRatio: '16/9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
-        <TrackedVideo url={url} title={title} poster={thumbnailUrl} {...tracking} />
+        <TrackedVideo ref={playerRef} url={url} title={title} poster={thumbnailUrl} {...tracking} />
       </div>
       <button onClick={onFullscreen} title="Ouvrir VideoStudio"
         style={{ position: 'absolute', bottom: 10, right: 10,
@@ -223,7 +224,12 @@ function LearnInner() {
   const [descExpanded, setDescExpanded]     = useState(false)
   const [notesCollapsed, setNotesCollapsed] = useState(false)
   const notesTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const inlinePlayer = useRef<TrackedVideoHandle>(null)
   const showBanner = searchParams.get('payment') === 'success'
+  /* Lien profond (?lesson=, ?play=1, depuis « Reprendre » sur l'accueil), appliqué une seule fois : un
+     rafraîchissement de session relance le chargement et ne doit pas ramener l'élève à cette leçon. */
+  const deepLink = useRef({ lesson: searchParams.get('lesson'), play: searchParams.get('play') === '1' })
+  const userId = user?.id ?? null
 
   /* ── Load ─────────────────────────────────────────────────────────────── */
   useEffect(() => {
@@ -246,15 +252,15 @@ function LearnInner() {
 
       const free = f?.price === 0
 
-      if (user) {
+      if (userId) {
         const [bought, { data: prog }] = await Promise.all([
-          hasActivePurchase(supabase, id, user.id).catch((e: unknown) => {
+          hasActivePurchase(supabase, id, userId).catch((e: unknown) => {
             console.error('[learn] vérification de l’achat :', e instanceof Error ? e.message : e)
             return false
           }),
           supabase.from('formation_progress')
             .select(PROGRESS_COLUMNS)
-            .eq('formation_id', id).eq('user_id', user.id),
+            .eq('formation_id', id).eq('user_id', userId),
         ])
         const purchased = bought || free
         setHasPurchased(purchased)
@@ -284,14 +290,15 @@ function LearnInner() {
         const completedIds = progRows.filter(p => p.completed).map(p => progressKey(p, id))
         /* Leçon d'ouverture : celle demandée (?lesson=, lien « Reprendre » de l'accueil), sinon la dernière
            commencée et pas finie, sinon la première pas encore vue. */
-        const asked = all.find((l: any) => l.id === searchParams.get('lesson'))
+        const asked = all.find((l: any) => l.id === deepLink.current.lesson)
         const started = [...progRows]
           .filter(p => p.lesson_id && !p.completed && resumeAt(p.position_seconds, p.duration_seconds) > 0)
           .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))
           .map(p => all.find((l: any) => l.id === p.lesson_id))
           .find(Boolean)
         const next = asked ?? started ?? nextUnwatched(all, completedIds)
-        if (asked?.video_url && searchParams.get('play') === '1') setStudioOpen(true)
+        if (asked?.video_url && deepLink.current.play) setStudioOpen(true)
+        deepLink.current = { lesson: null, play: false }
         if (next) {
           setCurrentLesson(next)
           const parentChapter = sorted.find((c: any) => c.formation_lessons?.some((l: any) => l.id === next.id))
@@ -303,7 +310,7 @@ function LearnInner() {
       setLoading(false)
     }
     load()
-  }, [id, user, authLoading, supabase, router, searchParams])
+  }, [id, userId, authLoading, supabase, router])
 
   /* ── Notes localStorage ───────────────────────────────────────────────── */
   useEffect(() => {
@@ -371,6 +378,9 @@ function LearnInner() {
     setMarking(true)
     setCompleteError(false)
     const done = completedIds.includes(key)
+    const before = progressOf(key)
+    // Décocher : le lecteur oublie tout de suite son visionnage, avant tout envoi qui le revaliderait
+    if (done) patchProgress(key, { completed: false, completed_at: null, watched_ranges: [] })
     try {
       const res = await fetch('/api/progress', {
         method: 'POST',
@@ -391,25 +401,27 @@ function LearnInner() {
         }
       }
     } catch {
+      if (done && before) patchProgress(key, { completed: before.completed, completed_at: before.completed_at, watched_ranges: before.watched_ranges })
       setCompleteError(true)
     } finally {
       setMarking(false)
     }
-  }, [user, marking, completedIds, allLessons, chapters, id, patchProgress])
+  }, [user, marking, completedIds, allLessons, chapters, id, patchProgress, progressOf])
 
   /** Suivi du visionnage d'une vidéo, pour TrackedVideo / VideoStudio. */
   const trackingFor = useCallback((key: string) => {
     const row = progressOf(key)
     return {
       target: user ? { formationId: id, lessonId: key === id ? null : key } : null,
-      initial: { ranges: row?.watched_ranges ?? [], completed: row?.completed ?? false },
-      startAt: resumeAt(row?.position_seconds, row?.duration_seconds),
+      initial: { ranges: row?.watched_ranges ?? [], completed: row?.completed ?? false, duration: row?.duration_seconds ?? null },
+      // « Revoir » une vidéo validée repart du début
+      startAt: row?.completed ? 0 : resumeAt(row?.position_seconds, row?.duration_seconds),
       onCompleted: () => {
         const now = new Date().toISOString()
         patchProgress(key, { completed: true, completed_at: row?.completed_at ?? now, updated_at: now })
       },
       onProgress: (snap: WatchSnapshot) => patchProgress(key, {
-        position_seconds: snap.position, duration_seconds: snap.duration, updated_at: new Date().toISOString(),
+        position_seconds: snap.position, duration_seconds: snap.duration, watched_ranges: snap.ranges, updated_at: new Date().toISOString(),
         ...(snap.completed ? { completed: true } : {}),
       }),
     }
@@ -539,7 +551,9 @@ function LearnInner() {
                     title={formation.title}
                     thumbnailUrl={currentLesson?.thumbnail_url ?? formation.thumbnail_url ?? null}
                     typeColor={typeColor}
-                    onFullscreen={() => setStudioOpen(true)}
+                    // La position de l'aperçu part avant l'ouverture : le studio reprend exactement là
+                    onFullscreen={() => { inlinePlayer.current?.flush(); setStudioOpen(true) }}
+                    playerRef={inlinePlayer}
                     tracking={trackingFor(id)}
                   />
                 )}
