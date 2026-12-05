@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import { assertAdmin } from '@/lib/assert-admin'
 import { sendCoachProofReviewedEmail } from '@/lib/email'
@@ -93,12 +93,12 @@ export async function POST(req: Request) {
     })
     if (notifError) console.error('[admin/proofs] notification insert failed:', notifError.message)
 
-    sendCoachProofReviewedEmail({
+    after(() => sendCoachProofReviewedEmail({
       coachId: proof.coach_id,
       status,
       categoryLabel,
       reason: reason ?? null,
-    }).catch((err: unknown) => console.error('[admin/proofs] email error:', err instanceof Error ? err.message : err))
+    }).catch((err: unknown) => console.error('[admin/proofs] email error:', err instanceof Error ? err.message : err)))
   }
 
   return NextResponse.json({ ok: true })

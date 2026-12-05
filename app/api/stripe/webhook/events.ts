@@ -1,3 +1,4 @@
+import { after } from 'next/server'
 import type Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendAdminAlertEmail, sendStudentRefundedEmail } from '@/lib/email'
@@ -99,10 +100,11 @@ async function notifyStudentRefund(
     ? await admin.from('formations').select('title').eq('id', target.formation_id).maybeSingle()
     : { data: null }
   await Promise.all(fresh.map(r => stripe.refunds.update(r.id, { metadata: { [NOTIFIED_KEY]: '1' } })))
-  sendStudentRefundedEmail(target.student_id, {
+  const studentId = target.student_id
+  after(() => sendStudentRefundedEmail(studentId, {
     amountCents: fresh.reduce((sum, r) => sum + r.amount, 0),
     itemTitle:   (formation?.title as string | undefined) ?? 'OnlyPok',
-  }).catch(console.error)
+  }).catch(console.error))
 }
 
 /* charge.dispute.created : alerte + journal, l'accès n'est pas retiré. */

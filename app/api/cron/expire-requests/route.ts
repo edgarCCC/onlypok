@@ -1,5 +1,5 @@
 import { timingSafeEqual } from 'node:crypto'
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { releaseDeclinedBookingPayment } from '@/lib/bookings'
 import { MAX_EXPIRIES_PER_RUN, REQUEST_TTL_HOURS, expiredRequests, expiryCutoff, reconcileSince, type ExpiringBooking } from '@/lib/requests/expiry'
@@ -33,8 +33,8 @@ async function titlesOf(admin: Admin, rows: readonly Row[]): Promise<Map<string,
 
 // Notifications : insertion réservée au service-role (RLS). Emails sans attente : un échec ne bloque pas le cron.
 async function notifyExpired(admin: Admin, booking: Row, title: string, refunded: boolean, refundedCents?: number): Promise<void> {
-  sendStudentRequestExpiredEmail(booking.student_id, { formationTitle: title, refundedCents, reason: 'no_answer' }).catch(console.error)
-  sendCoachRequestExpiredEmail(booking.coach_id, { formationTitle: title }).catch(console.error)
+  after(() => sendStudentRequestExpiredEmail(booking.student_id, { formationTitle: title, refundedCents, reason: 'no_answer' }).catch(console.error))
+  after(() => sendCoachRequestExpiredEmail(booking.coach_id, { formationTitle: title }).catch(console.error))
   const { error } = await admin.from('notifications').insert([
     {
       user_id: booking.student_id,

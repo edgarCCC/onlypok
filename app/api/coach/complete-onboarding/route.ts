@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { formFromProfile, onboardingComplete } from '@/app/(coach)/coach/profile/coach-profile'
@@ -59,8 +59,8 @@ export async function POST() {
     return NextResponse.json({ error: 'Publication du profil impossible, réessaie' }, { status: 500 })
   }
   if ((updated?.length ?? 0) > 0) {
-    sendCoachProfileLiveEmail({ coachId: user.id })
-      .catch((err: unknown) => console.error('[coach/complete-onboarding] email error:', err instanceof Error ? err.message : err))
+    after(() => sendCoachProfileLiveEmail({ coachId: user.id })
+      .catch((err: unknown) => console.error('[coach/complete-onboarding] email error:', err instanceof Error ? err.message : err)))
   }
   return NextResponse.json({ ok: true })
 }

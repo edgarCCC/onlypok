@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
@@ -99,14 +99,15 @@ export async function POST(req: NextRequest) {
   // Acceptation, refus ou expiration concurrente : la séance n'est plus celle que l'élève a vue.
   if (!updated?.length) return NextResponse.json({ error: CHANGED }, { status: 409 })
 
-  if (booking.coach_id) {
+  const coachId = booking.coach_id
+  if (coachId) {
     const [title, student] = await Promise.all([formationTitle(admin, booking.formation_id), username(admin, user.id)])
     const when = booking.scheduled_at ? ` du ${fmtParis(booking.scheduled_at)}` : ''
-    sendCoachSessionCancelledEmail(booking.coach_id, {
+    after(() => sendCoachSessionCancelledEmail(coachId, {
       studentUsername: student ?? 'Un élève', formationTitle: title, scheduledAt: booking.scheduled_at, late: outcome === 'late',
-    }).catch(console.error)
+    }).catch(console.error))
     await notify(admin, {
-      user_id: booking.coach_id,
+      user_id: coachId,
       title:   'Séance annulée par l’élève',
       body:    outcome === 'recredit'
         ? `${student ?? 'Un élève'} a annulé la séance "${title}"${when}. Le créneau est libéré, l’élève en choisira un autre.`
@@ -159,7 +160,7 @@ async function refundCoachCancel(admin: SupabaseClient, booking: BookingRow, res
 
 async function notifyCoachCancel(admin: SupabaseClient, booking: BookingRow, refunded: boolean, refundedCents: number | null | undefined) {
   const title = await formationTitle(admin, booking.formation_id)
-  sendStudentSessionCancelledEmail(booking.student_id, { formationTitle: title, scheduledAt: booking.scheduled_at, refunded, refundedCents }).catch(console.error)
+  after(() => sendStudentSessionCancelledEmail(booking.student_id, { formationTitle: title, scheduledAt: booking.scheduled_at, refunded, refundedCents }).catch(console.error))
   const when  = booking.scheduled_at ? ` du ${fmtParis(booking.scheduled_at)}` : ''
   await notify(admin, {
     user_id: booking.student_id,
@@ -206,9 +207,9 @@ async function expireOnPackEnd(admin: SupabaseClient, booking: BookingRow) {
     return NextResponse.json({ error: 'Le remboursement a échoué, réessaie ou contacte le support.' }, { status: 500 })
   }
   const title = await formationTitle(admin, booking.formation_id)
-  sendStudentRequestExpiredEmail(booking.student_id, {
+  after(() => sendStudentRequestExpiredEmail(booking.student_id, {
     formationTitle: title, refundedCents: payment.mode === 'refunded' ? payment.refundedCents : null, reason: 'pack_expired',
-  }).catch(console.error)
+  }).catch(console.error))
   if (booking.coach_id) {
     await notify(admin, {
       user_id: booking.coach_id,

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
 import { sendCoachSlotConfirmedEmail, sendStudentSlotConfirmedEmail } from '@/lib/email'
@@ -134,20 +134,20 @@ export async function POST(req: NextRequest) {
     })
 
     // Email to coach
-    sendCoachSlotConfirmedEmail({
+    after(() => sendCoachSlotConfirmedEmail({
       coachId:         booking.coach_id,
       studentUsername,
       formationTitle,
       scheduledAt,
-    }).catch(err => console.error('[confirm-slot] coach email error:', err.message))
+    }).catch(err => console.error('[confirm-slot] coach email error:', err.message)))
 
     // Email to student confirming their request was sent
-    sendStudentSlotConfirmedEmail({
+    after(() => sendStudentSlotConfirmedEmail({
       studentId:    booking.student_id,
       coachUsername,
       formationTitle,
       scheduledAt,
-    }).catch(err => console.error('[confirm-slot] student email error:', err.message))
+    }).catch(err => console.error('[confirm-slot] student email error:', err.message)))
   }
 
   return NextResponse.json({ success: true })

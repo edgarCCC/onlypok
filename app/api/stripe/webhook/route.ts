@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import { sendAdminAlertEmail } from '@/lib/email'
@@ -51,10 +51,10 @@ export async function POST(req: NextRequest) {
     const { error: purchaseError } = await recordPurchaseFromSession(supabase, session)
     if (purchaseError) {
       console.error('[stripe/webhook] purchase insert error:', purchaseError.message)
-      sendAdminAlertEmail({
+      after(() => sendAdminAlertEmail({
         subject: 'Webhook Stripe — insert formation_purchases échoué',
         details: { stripe_session: session.id, formation_id: formationId, user_id: userId, erreur: purchaseError.message },
-      }).catch(() => {})
+      }).catch(() => {}))
       return NextResponse.json({ error: 'purchase insert failed' }, { status: 500 })
     }
 
@@ -76,13 +76,13 @@ export async function POST(req: NextRequest) {
         /* Un élève a payé mais sa session n'existe pas : 500 pour que Stripe
            retente (l'idempotence de la lib reprendra où on s'est arrêté). */
         console.error('[stripe/webhook] booking error:', bookingError.message)
-        sendAdminAlertEmail({
+        after(() => sendAdminAlertEmail({
           subject: 'Webhook Stripe — booking payé non créé',
           details: {
             stripe_session: session.id, formation_id: formationId,
             student_id: userId, coach_id: coachId, erreur: bookingError.message,
           },
-        }).catch(() => {})
+        }).catch(() => {}))
         return NextResponse.json({ error: 'booking insert failed' }, { status: 500 })
       }
     }

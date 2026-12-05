@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 import { sendAdminAlertEmail } from '@/lib/email'
@@ -91,10 +91,10 @@ async function handleVerifySession(req: NextRequest) {
     /* Non-fatal : le webhook Stripe insère aussi le purchase de son côté,
        mais on alerte pour ne pas perdre la trace d'un paiement. */
     console.error('[verify-session] purchase insert error:', purchaseError.message, purchaseError.code)
-    sendAdminAlertEmail({
+    after(() => sendAdminAlertEmail({
       subject: 'verify-session — insert formation_purchases échoué',
       details: { stripe_session: session_id, formation_id: formationId, user_id: userId, erreur: purchaseError.message },
-    }).catch(() => {})
+    }).catch(() => {}))
   }
 
   // For coaching: bookings + notifications via la lib partagée
@@ -111,14 +111,14 @@ async function handleVerifySession(req: NextRequest) {
 
     if (bookingError) {
       console.error('[verify-session] booking FAILED', { error: bookingError.message, code: bookingError.code })
-      sendAdminAlertEmail({
+      after(() => sendAdminAlertEmail({
         subject: 'verify-session — booking payé non créé',
         details: {
           stripe_session: session_id, formation_id: formationId,
           student_id: userId, coach_id: coachId,
           erreur: bookingError.message, code: bookingError.code,
         },
-      }).catch(() => {})
+      }).catch(() => {}))
       // Détail dans les logs et l'alerte admin ; le client reçoit un message générique.
       return NextResponse.json({ error: 'Paiement reçu mais réservation non créée : contacte le support.' }, { status: 500 })
     }

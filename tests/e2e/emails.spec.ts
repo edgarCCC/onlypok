@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test'
 import {
-  formatEuros, formatShortSession, renderPurchaseConfirmation, renderRefundIssued, renderRequestExpiredCoach, renderRequestExpiredStudent,
-  renderSessionCancelledByCoach, renderSessionCancelledByStudent,
+  formatEuros, formatShortSession, renderAdminAlert, renderCoachNewBooking, renderCoachProfileLive, renderCoachProofReviewed, renderCoachSlotProposed,
+  renderCoachSuspended, renderCoachWelcome, renderPurchaseConfirmation, renderRefundIssued, renderRequestExpiredCoach, renderRequestExpiredStudent,
+  renderSessionCancelledByCoach, renderSessionCancelledByStudent, renderSessionReminder, renderStudentBookingAccepted, renderStudentBookingDeclined,
+  renderStudentSlotProposed, toPlainText,
 } from '../../lib/email'
 
 /* Gabarits des emails d'argent et d'annulation (E7). Rendus purs, sans serveur ni Resend :
@@ -80,5 +82,61 @@ test.describe('Emails : argent et annulations', () => {
       expect(plain(html)).toContain('ViktorMTT')
       for (const text of [subject, plain(html)]) expect(text).not.toMatch(/undefined|null|NaN/)
     }
+  })
+
+  test('réservation coach : le texte suit le statut de la 1re séance', () => {
+    const base = { studentUsername: 'eleve-test', formationTitle: 'Coaching MTT', packLabel: 'Découverte', price: 49.5 }
+    const pending = renderCoachNewBooking({ ...base, status: 'pending_coach_approval', scheduledAt: SESSION })
+    const instant = renderCoachNewBooking({ ...base, status: 'scheduled', scheduledAt: SESSION })
+    const later   = renderCoachNewBooking({ ...base, status: 'paid_pending_schedule' })
+    expect(pending.subject).toBe('eleve-test a réservé ton coaching « Coaching MTT » : à valider sous 48 h')
+    expect(plain(pending.html)).toContain('accepter ou refuser')
+    expect(plain(pending.html)).toContain('14h30 (heure de Paris)')
+    expect(pending.html).toContain('/coach/agenda?tab=validate')
+    for (const { html } of [instant, later]) {
+      expect(plain(html)).not.toContain('accepter ou refuser')
+      expect(html).toContain('/coach/agenda?tab=upcoming')
+    }
+    expect(plain(instant.html)).toContain('confirmée automatiquement')
+    expect(plain(pending.html).replace(/\s/g, ' ')).toContain('Prix du pack 49,50 €')
+  })
+
+  test('refus : remboursement annoncé seulement s’il y a eu encaissement', () => {
+    const refunded = renderStudentBookingDeclined({ coachUsername: 'NitroFold', formationTitle: 'Coaching', refunded: true, refundedCents: 4860 })
+    const unpaid   = renderStudentBookingDeclined({ coachUsername: 'NitroFold', formationTitle: 'Coaching', refunded: false })
+    expect(plain(refunded.html).replace(/\s/g, ' ')).toContain('48,60 €')
+    expect(refunded.subject).toContain('remboursement en cours')
+    expect(plain(unpaid.html)).not.toContain('rembours')
+    expect(unpaid.subject).not.toContain('rembours')
+  })
+
+  test('tous les gabarits : tutoiement, heure de Paris, liens vers l’app, version texte', () => {
+    const every = [
+      ...all,
+      renderCoachNewBooking({ studentUsername: 'e', formationTitle: 'c', status: 'paid_pending_schedule' }),
+      renderStudentBookingAccepted({ coachUsername: 'v', formationTitle: 'c', bookingId: 'c20274c4-4bde', scheduledAt: SESSION }),
+      renderStudentBookingAccepted({ coachUsername: 'v', formationTitle: 'c', bookingId: 'c20274c4-4bde' }),
+      renderCoachSlotProposed({ studentUsername: 'e', formationTitle: 'c', scheduledAt: SESSION }),
+      renderStudentSlotProposed({ coachUsername: 'v', formationTitle: 'c', scheduledAt: SESSION }),
+      renderSessionReminder({ role: 'student', otherUsername: 'v', formationTitle: 'c', scheduledAt: SESSION, meetingUrl: 'https://onlypok.daily.co/x' }),
+      renderSessionReminder({ role: 'coach', otherUsername: 'e', formationTitle: 'c', scheduledAt: SESSION }),
+      renderCoachProofReviewed({ status: 'approved', categoryLabel: 'Résultats' }),
+      renderCoachProofReviewed({ status: 'rejected', categoryLabel: 'Résultats', reason: 'Illisible' }),
+      renderCoachWelcome(), renderCoachProfileLive({ coachId: 'id1' }), renderCoachSuspended(),
+      renderAdminAlert({ subject: 'Test', details: { a: 1 } }),
+    ]
+    for (const { subject, html } of every) {
+      const text = toPlainText(html)
+      for (const t of [subject, text]) {
+        expect(t).not.toMatch(/undefined|null|NaN/)
+        expect(t).not.toMatch(/\b(vous|votre|vos)\b/i)
+      }
+      expect(text).not.toMatch(/<|&nbsp;|&amp;/)
+      expect(html).not.toMatch(/<img/i)
+      for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href).toMatch(/^(https?:\/\/|mailto:)/)
+    }
+    const reminder = renderSessionReminder({ role: 'student', otherUsername: 'v', formationTitle: 'c', scheduledAt: SESSION })
+    expect(reminder.subject).toBe('Rappel : coaching samedi 5 décembre 2026 à 14h30 (heure de Paris)')
+    expect(toPlainText(reminder.html)).toMatch(/Mon planning : https?:\/\/\S+\/schedule/)
   })
 })

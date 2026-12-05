@@ -413,7 +413,7 @@ function Dashboard() {
               <div className="pl-next-actions">
                 {next.meeting_url
                   ? <a href={next.meeting_url} target="_blank" rel="noopener noreferrer" className="pl-btn pl-btn-accent"><Link2 size={16} aria-hidden="true" />Rejoindre la visio</a>
-                  : <span className="pl-note">Le lien de visio apparaît ici avant la séance.</span>}
+                  : <span className="pl-note">Pas de lien de visio pour cette séance : écris à ton coach.</span>}
                 <Link href={`/coaching/${next.id}`} className="pl-btn">Préparer la séance<ArrowRight size={14} aria-hidden="true" /></Link>
               </div>
               <div className="pl-next-cancel"><CancelSession booking={next} packExpired={isPackExpired(packPaidAt(next), now)} onDone={o => applyCancel(next.id, o)} /></div>
@@ -428,6 +428,7 @@ function Dashboard() {
                     <span className="pl-item-title">{b.scheduled_at ? `${dayLabel(b.scheduled_at)} · ${timeLabel(b.scheduled_at)}` : 'Séance'}</span>
                     <span className="pl-item-sub">{b.coach?.username ?? 'Coach'} · {b.formation?.title ?? 'Coaching'}</span>
                   </div>
+                  {b.meeting_url && <a href={b.meeting_url} target="_blank" rel="noopener noreferrer" className="pl-btn"><Link2 size={16} aria-hidden="true" />Rejoindre la visio</a>}
                   <CancelSession booking={b} packExpired={isPackExpired(packPaidAt(b), now)} onDone={o => applyCancel(b.id, o)} />
                 </li>
               ))}
@@ -471,7 +472,9 @@ function Dashboard() {
                     <span className="pl-item-sub">{b.coach?.username ?? 'Coach'}{until ? ` · ${expired ? `pack expiré le ${until.long}` : `valable jusqu’au ${until.long}`}` : ''}</span>
                   </div>
                   {!expired && (
-                    <button type="button" className="pl-btn pl-btn-accent" onClick={() => router.push(`/schedule?coach_id=${b.coach_id}&formation_id=${b.formation_id}`)}>
+                    /* Même page, rendue côté client : pushState bascule tout de suite sur le sélecteur.
+                       router.push attendait un aller-retour serveur sans retour visuel, d'où le clic « qui ne fait rien ». */
+                    <button type="button" className="pl-btn pl-btn-accent" onClick={() => { window.history.pushState(null, '', `/schedule?coach_id=${b.coach_id}&formation_id=${b.formation_id}`); window.scrollTo(0, 0) }}>
                       Choisir un créneau<ArrowRight size={14} aria-hidden="true" />
                     </button>
                   )}

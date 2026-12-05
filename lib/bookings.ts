@@ -1,4 +1,5 @@
 import Stripe from 'stripe'
+import { after } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { sendAdminAlertEmail, sendCoachNewBookingEmail, sendStudentBookingAcceptedEmail } from '@/lib/email'
 import { REQUEST_TTL_HOURS } from '@/lib/requests/expiry'
@@ -11,8 +12,11 @@ export function createMeetingUrl(bookingId: string): string {
 }
 
 /* Room visio pro via Daily.co (onlypok.daily.co/…), avec repli Jitsi si
-   l'API échoue. La room expire 2h après l'heure de session (24h si inconnue)
-   — Daily la nettoie tout seul. */
+   l'API échoue. La room expire 2h après l'heure de session (24h si inconnue).
+   Room publique : le lien part tel quel dans les emails de rappel, son nom
+   (16 caractères tirés de l'id) le rend non devinable. */
+const DAILY_TIMEOUT_MS = 8000 // un Daily qui ne répond pas ne doit pas bloquer l'acceptation ni le webhook
+
 export async function createMeetingRoom(bookingId: string, scheduledAt?: string | null): Promise<string> {
   const apiKey = process.env.DAILY_API_KEY
   if (!apiKey) return createMeetingUrl(bookingId)
@@ -21,19 +25,24 @@ export async function createMeetingRoom(bookingId: string, scheduledAt?: string 
   const exp  = scheduledAt
     ? Math.floor(new Date(scheduledAt).getTime() / 1000) + 2 * 3600
     : Math.floor(Date.now() / 1000) + 24 * 3600
+  const properties = { exp, enable_chat: true, enable_screenshare: true }
+  const post = (path: string, body: object) => fetch(`https://api.daily.co/v1/rooms${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(DAILY_TIMEOUT_MS),
+  })
 
   try {
-    const res  = await fetch('https://api.daily.co/v1/rooms', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, properties: { exp, enable_chat: true, enable_screenshare: true } }),
-    })
-    const data = await res.json()
-    if (res.ok && data.url) return data.url as string
-    if (typeof data.info === 'string' && data.info.includes('already exists')) {
-      const domain = (data.domain_name as string | undefined) ?? 'onlypok.daily.co'
-      return `https://${domain}/${name}`
+    let res  = await post('', { name, properties })
+    let data = await res.json()
+    /* Room déjà créée pour cette séance (annulée puis replanifiée, nouvel essai) :
+       on la cale sur le nouveau créneau, sinon elle expire à l'heure de l'ancien. */
+    if (!res.ok && typeof data.info === 'string' && data.info.includes('already exists')) {
+      res  = await post(`/${name}`, { properties })
+      data = await res.json()
     }
+    if (res.ok && data.url) return data.url as string
     console.error('[bookings] Daily room creation failed:', JSON.stringify(data).slice(0, 200))
   } catch (err) {
     console.error('[bookings] Daily API error:', (err as Error).message)
@@ -172,7 +181,8 @@ export async function ensureCoachingBookings(
     let finalMeetingUrl: string | null = null
     if (firstStatus === 'scheduled') {
       finalMeetingUrl = await createMeetingRoom(anchorId, firstScheduledAt)
-      await admin.from('bookings').update({ meeting_url: finalMeetingUrl }).eq('id', anchorId)
+      const { error: urlError } = await admin.from('bookings').update({ meeting_url: finalMeetingUrl }).eq('id', anchorId)
+      if (urlError) console.error('[bookings] meeting_url non enregistré', { anchorId, error: urlError.message })
     }
 
     const { data: student } = await admin.from('profiles').select('username').eq('id', userId).single()
@@ -184,8 +194,8 @@ export async function ensureCoachingBookings(
         firstStatus === 'scheduled'
           ? `${studentName} a réservé "${formTitle}" — créneau confirmé automatiquement, retrouve le lien visio dans ton espace.`
           : firstStatus === 'pending_coach_approval'
-            ? `${studentName} a réservé "${formTitle}" et propose un créneau. Acceptez ou refusez dans ${REQUEST_TTL_HOURS} h.`
-            : `${studentName} a réservé "${formTitle}". Acceptez ou refusez dans ${REQUEST_TTL_HOURS} h.`
+            ? `${studentName} a réservé "${formTitle}" et propose un créneau. Accepte ou refuse dans ${REQUEST_TTL_HOURS} h.`
+            : `${studentName} a réservé "${formTitle}". Il choisira ses créneaux, tu valideras ensuite chaque demande.`
       await admin.from('notifications').insert({
         user_id: coachId,
         type:    firstStatus === 'scheduled' ? 'booking_accepted' : 'new_request',
@@ -193,13 +203,16 @@ export async function ensureCoachingBookings(
         body:    coachBody,
         data:    { booking_formation_id: formationId, student_id: userId },
       })
-      sendCoachNewBookingEmail({
+      // after : l'envoi ne retarde pas la réponse et survit à l'arrêt de la fonction (Vercel)
+      after(() => sendCoachNewBookingEmail({
         coachId,
         studentUsername: studentName,
         formationTitle:  formTitle,
+        status:          firstStatus ?? 'paid_pending_schedule',
+        scheduledAt:     firstScheduledAt,
         packLabel:       pack?.label ?? null,
         price:           pack?.price ?? null,
-      }).catch(err => console.error('[bookings] email coach error:', (err as Error).message))
+      }).catch(err => console.error('[bookings] email coach error:', (err as Error).message)))
     }
 
     if (firstStatus === 'scheduled') {
@@ -210,13 +223,13 @@ export async function ensureCoachingBookings(
         body:    `Ta session "${formTitle}" est confirmée. Retrouve le lien de visio dans ton planning.`,
         data:    { booking_id: anchorId, meeting_url: finalMeetingUrl },
       })
-      sendStudentBookingAcceptedEmail({
+      after(() => sendStudentBookingAcceptedEmail({
         studentId:      userId,
         coachUsername:  coachProfile?.username ?? 'Ton coach',
         formationTitle: formTitle,
         bookingId:      anchorId,
         scheduledAt:    firstScheduledAt,
-      }).catch(err => console.error('[bookings] email élève error:', (err as Error).message))
+      }).catch(err => console.error('[bookings] email élève error:', (err as Error).message)))
     }
   }
 

@@ -45,7 +45,7 @@ async function sendEmail(type: EmailType, payload: { to: string; subject: string
   const resend = getResend(type)
   if (!resend) return false
   try {
-    const { error } = await resend.emails.send({ from: getFrom(), ...payload })
+    const { error } = await resend.emails.send({ from: getFrom(), ...payload, text: toPlainText(payload.html) })
     if (error) {
       console.error(`[email] échec Resend pour "${type}" :`, error.name, error.message)
       return false
@@ -55,6 +55,21 @@ async function sendEmail(type: EmailType, payload: { to: string; subject: string
     console.error(`[email] exception Resend pour "${type}" :`, err instanceof Error ? err.message : err)
     return false
   }
+}
+
+/* Version texte (clients sans HTML, filtres anti-spam), déduite du HTML : liens écrits en clair. */
+export function toPlainText(html: string): string {
+  return html
+    .replace(/<head[\s\S]*?<\/head>/i, '')
+    .replace(/<a [^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_, href: string, label: string) => {
+      const text = label.replace(/<[^>]+>/g, '').replace(/\s*→\s*$/, '').trim()
+      return href.includes(text) ? href : `${text} : ${href}`
+    })
+    .replace(/<br\s*\/?>|<\/(p|h1|tr|div|table)>/gi, '\n')
+    .replace(/<\/td>/gi, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&')
+    .replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim()
 }
 
 /* ── Get email from Supabase Auth ─────────────────────────── */
@@ -73,7 +88,7 @@ function formatSession(iso: string): { dateStr: string; timeStr: string } {
   const date = new Date(iso)
   return {
     dateStr: date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: EMAIL_TIMEZONE }),
-    timeStr: date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: EMAIL_TIMEZONE }),
+    timeStr: date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: EMAIL_TIMEZONE }).replace(':', 'h'),
   }
 }
 
@@ -111,7 +126,7 @@ function shell(body: string) {
         <tr><td style="padding-bottom:28px;">
           <table cellpadding="0" cellspacing="0">
             <tr>
-              <td style="width:8px;height:8px;border-radius:2px;background:#C8F031;border:1px solid #11140A;"></td>
+              <td style="vertical-align:middle;"><div style="width:8px;height:8px;border-radius:2px;background:#C8F031;border:1px solid #11140A;font-size:0;line-height:0;"></div></td>
               <td style="padding-left:10px;font-size:14px;font-weight:700;letter-spacing:0.18em;color:#11140A;">ONLYPOK</td>
             </tr>
           </table>
@@ -147,31 +162,49 @@ function cta(text: string, href: string) {
 
 /* ─────────────────────────────────────────────────────────── */
 /* 1. Coach — nouvelle réservation reçue                       */
+/*    Le texte suit le statut de la 1re séance : scheduled     */
+/*    (résa instantanée, rien à faire), pending_coach_approval */
+/*    (créneau à valider), paid_pending_schedule (l'élève      */
+/*    choisira ses créneaux plus tard).                        */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendCoachNewBookingEmail({
-  coachId, studentUsername, formationTitle, packLabel, price,
-}: {
-  coachId: string
+export type NewBookingStatus = 'scheduled' | 'pending_coach_approval' | 'paid_pending_schedule'
+
+export function renderCoachNewBooking({ studentUsername, formationTitle, status, scheduledAt, packLabel, price }: {
   studentUsername: string
   formationTitle: string
+  status: NewBookingStatus
+  scheduledAt?: string | null
   packLabel?: string | null
+  /** Prix du pack en euros, hors frais payés par l'élève. */
   price?: number | null
-}) {
-  const email = await getUserEmail(coachId, 'coach_new_booking')
-  if (!email) return
-
+}): RenderedEmail {
   const appUrl = getAppUrl()
+  const session = scheduledAt ? formatSession(scheduledAt) : null
+  const when = session ? ` le <strong style="color:#11140A;">${session.dateStr} à ${session.timeStr}</strong> (${EMAIL_TZ_LABEL})` : ''
+  const intro = status === 'scheduled'
+    ? `Un élève vient de réserver ton coaching${when}. La séance est confirmée automatiquement : le lien de visio est dans ton agenda.`
+    : status === 'pending_coach_approval'
+      ? `Un élève vient de réserver ton coaching et propose un créneau${when}. Tu as <strong style="color:#8A2E1C;">${COACH_APPROVAL_HOURS} heures</strong> pour accepter ou refuser la demande.`
+      : 'Un élève vient de réserver ton coaching. Il choisira ses créneaux dans son planning : tu recevras alors chaque demande à valider.'
+  const note = status === 'pending_coach_approval'
+    ? 'Le paiement de l\'élève est encaissé. Si tu refuses ou ne réponds pas à temps, il lui est remboursé.'
+    : 'Le paiement de l\'élève est encaissé.'
+  const link = status === 'pending_coach_approval'
+    ? cta('Voir la demande →', `${appUrl}/coach/agenda?tab=validate`)
+    : cta('Mon agenda →', `${appUrl}/coach/agenda?tab=upcoming`)
 
-  const html = shell(`
+  return {
+    subject: status === 'pending_coach_approval'
+      ? `${studentUsername} a réservé ton coaching « ${formationTitle} » : à valider sous ${COACH_APPROVAL_HOURS} h`
+      : `${studentUsername} a réservé ton coaching « ${formationTitle} »`,
+    html: shell(`
     <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Nouvelle réservation</p>
 
     <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
-      ${esc(studentUsername)} veut un coaching
+      ${esc(studentUsername)} ${status === 'scheduled' ? 'a réservé une séance' : 'veut un coaching'}
     </h1>
 
-    <p style="font-size:14px;color:#2B2F26;margin-bottom:24px;line-height:1.55;">
-      Un élève vient de réserver ton coaching. Tu as <strong style="color:#8A2E1C;">${COACH_APPROVAL_HOURS} heures</strong> pour accepter ou refuser la demande.
-    </p>
+    <p style="font-size:14px;color:#2B2F26;margin-bottom:24px;line-height:1.55;">${intro}</p>
 
     <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:16px 18px;margin-bottom:8px;">
       <tr>
@@ -186,50 +219,41 @@ export async function sendCoachNewBookingEmail({
         <td align="right" style="font-size:13px;color:#2B2F26;font-weight:600;">${esc(packLabel)}</td>
       </tr>` : ''}
       ${price != null ? `<tr>
-        <td style="font-size:12px;color:#5F6357;padding-top:6px;">Montant payé</td>
-        <td align="right" style="font-size:16px;font-weight:800;color:#58691B;">${price}€</td>
+        <td style="font-size:12px;color:#5F6357;padding-top:6px;">Prix du pack</td>
+        <td align="right" style="font-size:16px;font-weight:800;color:#58691B;">${formatEuros(Math.round(price * 100))}</td>
       </tr>` : ''}
     </table>
 
-    <p style="font-size:12px;color:#5F6357;margin-bottom:0;margin-top:8px;">
-      Le paiement de l'élève est encaissé. Si tu refuses ou ne réponds pas à temps, il lui est remboursé.
-    </p>
+    <p style="font-size:12px;color:#5F6357;margin-bottom:0;margin-top:8px;">${note}</p>
 
-    ${cta('Voir la demande →', `${appUrl}/coach/agenda?tab=validate`)}
-  `)
+    ${link}
+  `),
+  }
+}
 
-  await sendEmail('coach_new_booking', {
-    to:   email,
-    subject: `${studentUsername} a réservé ton coaching "${formationTitle}"`,
-    html,
-  })
+export function sendCoachNewBookingEmail({ coachId, ...args }: { coachId: string } & Parameters<typeof renderCoachNewBooking>[0]) {
+  return sendRendered('coach_new_booking', coachId, renderCoachNewBooking(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
 /* 2. Élève — coaching accepté                                 */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendStudentBookingAcceptedEmail({
-  studentId, coachUsername, formationTitle, bookingId, scheduledAt,
-}: {
-  studentId: string
+export function renderStudentBookingAccepted({ coachUsername, formationTitle, bookingId, scheduledAt }: {
   coachUsername: string
   formationTitle: string
   bookingId: string
   /* Créneau déjà choisi (cas accept après confirm-slot) : l'email l'affiche
      au lieu d'inviter à choisir un créneau. */
   scheduledAt?: string | null
-}) {
-  const email = await getUserEmail(studentId, 'student_booking_accepted')
-  if (!email) return
-
+}): RenderedEmail {
   const appUrl = getAppUrl()
   const session = scheduledAt ? formatSession(scheduledAt) : null
 
-  const html = shell(`
+  return {
+    subject: `${coachUsername} a accepté ton coaching « ${formationTitle} »`,
+    html: shell(`
     <div style="text-align:center;margin-bottom:24px;">
-      <div style="display:inline-flex;width:56px;height:56px;border-radius:50%;background:rgba(88,105,27,0.12);border:1px solid rgba(88,105,27,0.3);align-items:center;justify-content:center;margin-bottom:12px;">
-        <span style="font-size:24px;">✓</span>
-      </div>
+      <span style="display:inline-block;width:56px;height:56px;line-height:56px;border-radius:50%;background:rgba(88,105,27,0.12);border:1px solid rgba(88,105,27,0.3);font-size:24px;color:#58691B;text-align:center;">✓</span>
     </div>
 
     <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:10px;text-align:center;">Coaching confirmé</p>
@@ -251,33 +275,34 @@ export async function sendStudentBookingAcceptedEmail({
     </div>
 
     <p style="font-size:11px;color:#5F6357;margin-top:20px;text-align:center;">
-      Référence réservation : ${bookingId.slice(0, 8).toUpperCase()}
+      Référence réservation : ${esc(bookingId.slice(0, 8).toUpperCase())}
     </p>
-  `)
+  `),
+  }
+}
 
-  await sendEmail('student_booking_accepted', {
-    to:   email,
-    subject: `${coachUsername} a accepté ton coaching "${formationTitle}"`,
-    html,
-  })
+export function sendStudentBookingAcceptedEmail({ studentId, ...args }: { studentId: string } & Parameters<typeof renderStudentBookingAccepted>[0]) {
+  return sendRendered('student_booking_accepted', studentId, renderStudentBookingAccepted(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
-/* 3. Élève — coaching refusé + remboursement                  */
+/* 3. Élève — coaching refusé (+ remboursement s'il y a eu     */
+/*    encaissement)                                            */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendStudentBookingDeclinedEmail({
-  studentId, coachUsername, formationTitle,
-}: {
-  studentId: string
+export function renderStudentBookingDeclined({ coachUsername, formationTitle, refunded, refundedCents }: {
   coachUsername: string
   formationTitle: string
-}) {
-  const email = await getUserEmail(studentId, 'student_booking_declined')
-  if (!email) return
-
+  /* false : rien n'avait été encaissé (releaseDeclinedBookingPayment mode 'none'), pas de remboursement à annoncer */
+  refunded: boolean
+  refundedCents?: number | null
+}): RenderedEmail {
   const appUrl = getAppUrl()
 
-  const html = shell(`
+  return {
+    subject: refunded
+      ? `Ta demande de coaching « ${formationTitle} » : remboursement en cours`
+      : `Ta demande de coaching « ${formationTitle} » n'a pas été acceptée`,
+    html: shell(`
     <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Coaching refusé</p>
 
     <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:10px;line-height:1.2;">
@@ -289,26 +314,24 @@ export async function sendStudentBookingDeclinedEmail({
       <em style="color:#2B2F26;">${esc(formationTitle)}</em>.
     </p>
 
+    ${!refunded ? '' : refundedCents ? refundBlock(refundedCents) : `
     <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(88,105,27,0.04);border:1px solid rgba(88,105,27,0.15);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
       <tr>
         <td style="font-size:13px;color:#2B2F26;">Ton remboursement</td>
         <td align="right" style="font-size:13px;color:#58691B;font-weight:700;">Automatique</td>
       </tr>
       <tr>
-        <td colspan="2" style="font-size:12px;color:#5F6357;padding-top:4px;">
-          Le montant sera crédité sur ton moyen de paiement sous 5 à 10 jours ouvrés.
-        </td>
+        <td colspan="2" style="font-size:12px;color:#5F6357;padding-top:4px;">${REFUND_DELAY}</td>
       </tr>
-    </table>
+    </table>`}
 
     ${cta('Explorer d\'autres coachs →', `${appUrl}/coaches`)}
-  `)
+  `),
+  }
+}
 
-  await sendEmail('student_booking_declined', {
-    to:   email,
-    subject: `Ta demande de coaching "${formationTitle}" : remboursement en cours`,
-    html,
-  })
+export function sendStudentBookingDeclinedEmail({ studentId, ...args }: { studentId: string } & Parameters<typeof renderStudentBookingDeclined>[0]) {
+  return sendRendered('student_booking_declined', studentId, renderStudentBookingDeclined(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
@@ -335,23 +358,21 @@ function meetingBlock(meetingUrl: string) {
 /*    pending_coach_approval, sans lien de visio (meetingUrl   */
 /*    null). Avec un lien, l'email annonce une séance planifiée.*/
 /* ─────────────────────────────────────────────────────────── */
-export async function sendCoachSlotConfirmedEmail({
-  coachId, studentUsername, formationTitle, scheduledAt, meetingUrl,
-}: {
-  coachId: string
+export function renderCoachSlotProposed({ studentUsername, formationTitle, scheduledAt, meetingUrl }: {
   studentUsername: string
   formationTitle: string
   scheduledAt: string
   meetingUrl?: string | null
-}) {
-  const email = await getUserEmail(coachId, 'coach_slot_proposed')
-  if (!email) return
-
+}): RenderedEmail {
   const appUrl = getAppUrl()
   const { dateStr, timeStr } = formatSession(scheduledAt)
   const isPending = !meetingUrl
 
-  const html = shell(`
+  return {
+    subject: isPending
+      ? `⏳ ${studentUsername} propose le ${dateStr} à ${timeStr} : à valider sous ${COACH_APPROVAL_HOURS} h`
+      : `📅 ${studentUsername} a réservé le ${dateStr} à ${timeStr}`,
+    html: shell(`
     <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">${isPending ? 'Créneau à valider' : 'Session planifiée'}</p>
 
     <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
@@ -383,38 +404,33 @@ export async function sendCoachSlotConfirmedEmail({
          ${cta('Rejoindre la session →', esc(meetingUrl))}
          &nbsp;&nbsp;
          ${cta('Voir mes sessions →', `${appUrl}/coach/agenda?tab=upcoming`)}`}
-  `)
+  `),
+  }
+}
 
-  await sendEmail('coach_slot_proposed', {
-    to:   email,
-    subject: isPending
-      ? `⏳ ${studentUsername} propose le ${dateStr} à ${timeStr} — à valider sous ${COACH_APPROVAL_HOURS} h`
-      : `📅 ${studentUsername} a réservé le ${dateStr} à ${timeStr}`,
-    html,
-  })
+export function sendCoachSlotConfirmedEmail({ coachId, ...args }: { coachId: string } & Parameters<typeof renderCoachSlotProposed>[0]) {
+  return sendRendered('coach_slot_proposed', coachId, renderCoachSlotProposed(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
 /* 5. Élève — demande de créneau envoyée (ou séance confirmée  */
 /*    si un lien de visio est fourni)                          */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendStudentSlotConfirmedEmail({
-  studentId, coachUsername, formationTitle, scheduledAt, meetingUrl,
-}: {
-  studentId: string
+export function renderStudentSlotProposed({ coachUsername, formationTitle, scheduledAt, meetingUrl }: {
   coachUsername: string
   formationTitle: string
   scheduledAt: string
   meetingUrl?: string | null
-}) {
-  const email = await getUserEmail(studentId, 'student_slot_proposed')
-  if (!email) return
-
+}): RenderedEmail {
   const appUrl = getAppUrl()
   const { dateStr, timeStr } = formatSession(scheduledAt)
   const isPending = !meetingUrl
 
-  const html = shell(`
+  return {
+    subject: isPending
+      ? `⏳ Demande envoyée pour le ${dateStr} à ${timeStr} (${EMAIL_TZ_LABEL}), en attente du coach`
+      : `Ton coaching est confirmé : ${dateStr} à ${timeStr}`,
+    html: shell(`
     <div style="text-align:center;margin-bottom:22px;">
       <div style="display:inline-block;padding:10px 20px;border-radius:99px;background:${isPending ? 'rgba(138,46,28,0.12)' : 'rgba(17,20,10,0.12)'};border:1px solid ${isPending ? 'rgba(138,46,28,0.3)' : 'rgba(17,20,10,0.3)'};">
         <span style="font-size:13px;font-weight:700;color:${isPending ? '#8A2E1C' : '#2B2F26'};letter-spacing:0.04em;">${isPending ? 'DEMANDE ENVOYÉE' : 'SESSION CONFIRMÉE'}</span>
@@ -426,7 +442,7 @@ export async function sendStudentSlotConfirmedEmail({
     </h1>
 
     <p style="font-size:14px;color:#2B2F26;margin-bottom:22px;line-height:1.55;text-align:center;">
-      Coaching <em style="color:#2B2F26;">${esc(formationTitle)}</em> avec <strong style="color:#11140A;">${esc(coachUsername)}</strong>
+      Séance <em style="color:#2B2F26;">${esc(formationTitle)}</em> · coach : <strong style="color:#11140A;">${esc(coachUsername)}</strong>
       ${isPending ? `<br/>Le coach a <strong style="color:#8A2E1C;">${COACH_APPROVAL_HOURS} heures</strong> pour confirmer. Tu seras prévenu dès sa réponse ; en cas de refus, tu es remboursé.` : ''}
     </p>
 
@@ -445,39 +461,32 @@ export async function sendStudentSlotConfirmedEmail({
       ${isPending ? '' : `${cta('Rejoindre la session →', esc(meetingUrl))}\n      &nbsp;&nbsp;`}
       ${cta('Mon planning →', `${appUrl}/schedule`)}
     </div>
-  `)
+  `),
+  }
+}
 
-  await sendEmail('student_slot_proposed', {
-    to:   email,
-    subject: isPending
-      ? `⏳ Demande envoyée — ${dateStr} à ${timeStr} (${EMAIL_TZ_LABEL}), en attente du coach`
-      : `Ton coaching est confirmé : ${dateStr} à ${timeStr}`,
-    html,
-  })
+export function sendStudentSlotConfirmedEmail({ studentId, ...args }: { studentId: string } & Parameters<typeof renderStudentSlotProposed>[0]) {
+  return sendRendered('student_slot_proposed', studentId, renderStudentSlotProposed(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
 /* 5 bis. Rappel de séance, la veille, à l'élève et au coach    */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendSessionReminderEmail({
-  recipientId, role, otherUsername, formationTitle, scheduledAt, meetingUrl,
-}: {
-  recipientId: string
+export function renderSessionReminder({ role, otherUsername, formationTitle, scheduledAt, meetingUrl }: {
   /** Qui reçoit le rappel : le texte et le lien d'arrivée en dépendent. */
   role: 'student' | 'coach'
   otherUsername: string
   formationTitle: string
   scheduledAt: string
   meetingUrl?: string | null
-}): Promise<boolean> {
-  const email = await getUserEmail(recipientId, 'session_reminder')
-  if (!email) return false
-
+}): RenderedEmail {
   const appUrl = getAppUrl()
   const { dateStr, timeStr } = formatSession(scheduledAt)
   const planning = role === 'coach' ? `${appUrl}/coach/agenda?tab=upcoming` : `${appUrl}/schedule`
 
-  const html = shell(`
+  return {
+    subject: `Rappel : coaching ${dateStr} à ${timeStr} (${EMAIL_TZ_LABEL})`,
+    html: shell(`
     <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Rappel de séance</p>
 
     <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
@@ -485,7 +494,7 @@ export async function sendSessionReminderEmail({
     </h1>
 
     <p style="font-size:14px;color:#2B2F26;margin-bottom:22px;line-height:1.55;">
-      Coaching <em style="color:#2B2F26;">${esc(formationTitle)}</em> avec <strong style="color:#11140A;">${esc(otherUsername)}</strong>.
+      Séance <em style="color:#2B2F26;">${esc(formationTitle)}</em> · ${role === 'coach' ? 'élève' : 'coach'} : <strong style="color:#11140A;">${esc(otherUsername)}</strong>.
       L'horaire est donné à l'${EMAIL_TZ_LABEL}.
     </p>
 
@@ -495,29 +504,30 @@ export async function sendSessionReminderEmail({
       ${meetingUrl ? `${cta('Rejoindre la session →', esc(meetingUrl))}\n      &nbsp;&nbsp;` : ''}
       ${cta(role === 'coach' ? 'Mon agenda →' : 'Mon planning →', planning)}
     </div>
-  `)
+  `),
+  }
+}
 
-  return sendEmail('session_reminder', { to: email, subject: `Rappel : coaching ${dateStr} à ${timeStr} (${EMAIL_TZ_LABEL})`, html })
+export function sendSessionReminderEmail({ recipientId, ...args }: { recipientId: string } & Parameters<typeof renderSessionReminder>[0]): Promise<boolean> {
+  return sendRendered('session_reminder', recipientId, renderSessionReminder(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
 /* 6. Coach — preuve validée ou refusée par l'admin            */
 /* ─────────────────────────────────────────────────────────── */
-export async function sendCoachProofReviewedEmail({
-  coachId, status, categoryLabel, reason,
-}: {
-  coachId: string
+export function renderCoachProofReviewed({ status, categoryLabel, reason }: {
   status: 'approved' | 'rejected'
   categoryLabel: string
   reason?: string | null
-}) {
-  const email = await getUserEmail(coachId, 'coach_proof_reviewed')
-  if (!email) return
-
+}): RenderedEmail {
   const appUrl = getAppUrl()
   const isApproved = status === 'approved'
 
-  const html = shell(`
+  return {
+    subject: isApproved
+      ? `Ta preuve « ${categoryLabel} » est validée`
+      : `Ta preuve « ${categoryLabel} » a été refusée`,
+    html: shell(`
     <p style="font-size:12px;color:#5F6357;letter-spacing:0.12em;text-transform:uppercase;margin-bottom:14px;">Vérification de preuve</p>
 
     <h1 style="font-size:22px;font-weight:800;color:#11140A;letter-spacing:-0.4px;margin-bottom:8px;line-height:1.2;">
@@ -546,15 +556,12 @@ export async function sendCoachProofReviewedEmail({
     </table>
 
     ${cta(isApproved ? 'Voir mon profil →' : 'Soumettre une nouvelle preuve →', `${appUrl}/coach/profile`)}
-  `)
+  `),
+  }
+}
 
-  await sendEmail('coach_proof_reviewed', {
-    to:   email,
-    subject: isApproved
-      ? `Ta preuve "${categoryLabel}" est validée`
-      : `Ta preuve "${categoryLabel}" a été refusée`,
-    html,
-  })
+export function sendCoachProofReviewedEmail({ coachId, ...args }: { coachId: string } & Parameters<typeof renderCoachProofReviewed>[0]) {
+  return sendRendered('coach_proof_reviewed', coachId, renderCoachProofReviewed(args))
 }
 
 /* ─────────────────────────────────────────────────────────── */
@@ -571,63 +578,69 @@ function paragraph(text: string) {
 }
 
 /* Envoyé par POST /api/coach/apply quand le rôle coach vient d'être accordé. */
-export async function sendCoachWelcomeEmail({ coachId }: { coachId: string }) {
-  const email = await getUserEmail(coachId, 'coach_welcome')
-  if (!email) return
-
+export function renderCoachWelcome(): RenderedEmail {
   const steps = ONBOARDING_STEPS
     .map(({ title: step, lead }, i) => `<tr><td style="font-size:13px;color:#5F6357;padding:4px 12px 4px 0;vertical-align:top;">${i + 1}</td><td style="font-size:14px;color:#11140A;padding:4px 0;"><strong>${step}</strong><br/><span style="font-size:12px;color:#5F6357;">${lead}</span></td></tr>`)
     .join('')
 
-  const html = shell(`
+  return {
+    subject: 'Bienvenue sur OnlyPok : termine ton inscription coach',
+    html: shell(`
     ${eyebrow('Espace coach')}
     ${title('Bienvenue parmi les coachs OnlyPok')}
-    ${paragraph('Ton espace coach est activé. Il te reste quatre étapes avant que ton profil apparaisse dans l\'annuaire :')}
+    ${paragraph(`Ton espace coach est activé. Il te reste ${ONBOARDING_STEPS.length} étapes avant que ton profil apparaisse dans l'annuaire :`)}
     <table cellpadding="0" cellspacing="0" width="100%" style="background:rgba(17,20,10,0.03);border:1px solid rgba(17,20,10,0.07);border-radius:12px;padding:14px 18px;margin-bottom:8px;">
       ${steps}
     </table>
     ${cta('Terminer mon inscription →', `${getAppUrl()}/coach/onboarding`)}
-  `)
+  `),
+  }
+}
 
-  await sendEmail('coach_welcome', { to: email, subject: 'Bienvenue sur OnlyPok : termine ton inscription coach', html })
+export function sendCoachWelcomeEmail({ coachId }: { coachId: string }) {
+  return sendRendered('coach_welcome', coachId, renderCoachWelcome())
 }
 
 /* Envoyé par POST /api/coach/complete-onboarding quand onboarding_completed passe à true. */
-export async function sendCoachProfileLiveEmail({ coachId }: { coachId: string }) {
-  const email = await getUserEmail(coachId, 'coach_profile_live')
-  if (!email) return
-
+export function renderCoachProfileLive({ coachId }: { coachId: string }): RenderedEmail {
   const appUrl = getAppUrl()
-  const html = shell(`
+  return {
+    subject: 'Ton profil coach est en ligne',
+    html: shell(`
     ${eyebrow('Profil publié')}
     ${title('Ton profil est en ligne')}
     ${paragraph('Ton inscription est terminée : ton profil est maintenant visible dans l\'annuaire des coachs. Les élèves peuvent te découvrir et réserver tes contenus.')}
     ${cta('Voir ma page publique →', `${appUrl}/coaches/${encodeURIComponent(coachId)}`)}
     &nbsp;&nbsp;
     ${cta('Mon tableau de bord →', `${appUrl}/coach/dashboard`)}
-  `)
+  `),
+  }
+}
 
-  await sendEmail('coach_profile_live', { to: email, subject: 'Ton profil coach est en ligne', html })
+export function sendCoachProfileLiveEmail({ coachId }: { coachId: string }) {
+  return sendRendered('coach_profile_live', coachId, renderCoachProfileLive({ coachId }))
 }
 
 /* Envoyé par POST /api/admin/coaches après la rétrogradation. Pas de mailto tant que
    CONTACT_EMAIL est un gabarit ([À COMPLÉTER]). */
-export async function sendCoachSuspendedEmail({ coachId }: { coachId: string }) {
-  const email = await getUserEmail(coachId, 'coach_suspended')
-  if (!email) return
-
+export function renderCoachSuspended(): RenderedEmail {
   const contact = CONTACT_EMAIL.startsWith('[')
     ? 'contacte le support d\'OnlyPok'
     : `contacte le support à <a href="mailto:${esc(CONTACT_EMAIL)}">${esc(CONTACT_EMAIL)}</a>`
 
-  const html = shell(`
+  return {
+    subject: 'Ton espace coach OnlyPok est désactivé',
+    html: shell(`
     ${eyebrow('Espace coach')}
     ${title('Ton espace coach est désactivé')}
     ${paragraph('Ton espace coach a été désactivé par l\'équipe OnlyPok. Ton profil n\'apparaît plus dans l\'annuaire et tes contenus ne sont plus en vente.')}
     ${paragraph(`Ton compte élève reste actif. Pour toute question, ${contact}.`)}
-  `)
+  `),
+  }
+}
 
-  await sendEmail('coach_suspended', { to: email, subject: 'Ton espace coach OnlyPok est désactivé', html })
+export function sendCoachSuspendedEmail({ coachId }: { coachId: string }) {
+  return sendRendered('coach_suspended', coachId, renderCoachSuspended())
 }
 
 /* ─────────────────────────────────────────────────────────── */
@@ -708,7 +721,7 @@ export function renderSessionCancelledByCoach({ formationTitle, scheduledAt, ref
     html: shell(`
       ${eyebrow('Séance annulée')}
       ${title(heading)}
-      ${paragraph(`Ton coach a annulé la séance <em>${esc(formationTitle)}</em>${refunded ? ` : elle t'est remboursée.${refundedCents ? '' : ` ${REFUND_DELAY}`}` : '.'} L'horaire est donné à l'${EMAIL_TZ_LABEL}.`)}
+      ${paragraph(`Ton coach a annulé la séance <em>${esc(formationTitle)}</em>${refunded ? ` : elle t'est remboursée.${refundedCents ? '' : ` ${REFUND_DELAY}`}` : '.'}${scheduledAt ? ` L'horaire est donné à l'${EMAIL_TZ_LABEL}.` : ''}`)}
       ${refunded ? refundBlock(refundedCents) : ''}
       ${cta('Mon planning →', `${getAppUrl()}/schedule`)}
     `),
@@ -777,9 +790,9 @@ export function renderPurchaseConfirmation({ formationId, title: itemTitle, coac
   }
 }
 
-async function sendRendered(type: EmailType, userId: string, rendered: RenderedEmail): Promise<void> {
+async function sendRendered(type: EmailType, userId: string, rendered: RenderedEmail): Promise<boolean> {
   const email = await getUserEmail(userId, type)
-  if (email) await sendEmail(type, { to: email, ...rendered })
+  return email ? sendEmail(type, { to: email, ...rendered }) : false
 }
 
 export const sendStudentRequestExpiredEmail = (studentId: string, args: Parameters<typeof renderRequestExpiredStudent>[0]) =>
@@ -829,6 +842,12 @@ export async function sendAdminAlertEmail({ subject, details }: { subject: strin
     return false
   }
 
+  const sent = await sendEmail('admin_alert', { to, ...renderAdminAlert({ subject, details }) })
+  if (!sent) console.error('[email] alerte admin non envoyée :', subject)
+  return sent
+}
+
+export function renderAdminAlert({ subject, details }: { subject: string; details: Record<string, unknown> }): RenderedEmail {
   const rows = Object.entries(details)
     .map(([k, v]) => `<tr>
       <td style="font-size:12px;color:#5F6357;padding:4px 12px 4px 0;vertical-align:top;">${esc(k)}</td>
@@ -844,7 +863,5 @@ export async function sendAdminAlertEmail({ subject, details }: { subject: strin
     </table>
   `)
 
-  const sent = await sendEmail('admin_alert', { to, subject: `🚨 [OnlyPok] ${subject}`, html })
-  if (!sent) console.error('[email] alerte admin non envoyée :', subject)
-  return sent
+  return { subject: `🚨 [OnlyPok] ${subject}`, html }
 }

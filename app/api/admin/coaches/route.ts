@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { after, NextResponse } from 'next/server'
 import { createAdminSupabaseClient } from '@/lib/supabase/server'
 import { assertAdmin } from '@/lib/assert-admin'
 import { decryptPaymentField } from '@/lib/crypto'
@@ -118,8 +118,8 @@ export async function POST(req: Request) {
   const demotedNow = (result.data?.length ?? 0) > 0
   if (demotedNow) {
     // Une seule fois : un nouvel essai (déjà élève) ne change aucune ligne et ne renvoie rien.
-    sendCoachSuspendedEmail({ coachId: body.data.id })
-      .catch((err: unknown) => console.error('[admin/coaches] email error:', err instanceof Error ? err.message : err))
+    after(() => sendCoachSuspendedEmail({ coachId: body.data.id })
+      .catch((err: unknown) => console.error('[admin/coaches] email error:', err instanceof Error ? err.message : err)))
   } else {
     // Déjà rétrogradé (nouvel essai après un échec de dépublication) : on continue, sinon 404.
     const { data: current } = await admin.from('profiles').select('role').eq('id', body.data.id).maybeSingle()

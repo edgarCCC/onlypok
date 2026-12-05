@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createServerSupabaseClient, createAdminSupabaseClient } from '@/lib/supabase/server'
 import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
@@ -91,13 +91,13 @@ export async function POST(req: NextRequest) {
     data:    { booking_id, meeting_url: meetingUrl },
   })
 
-  sendStudentBookingAcceptedEmail({
+  after(() => sendStudentBookingAcceptedEmail({
     studentId:      booking.student_id,
     coachUsername:  coach?.username ?? 'Ton coach',
     formationTitle: formation?.title ?? 'ton coaching',
     bookingId:      booking_id,
     scheduledAt:    booking.scheduled_at ?? null,
-  }).catch(err => console.error('[bookings/accept] email error:', err.message))
+  }).catch(err => console.error('[bookings/accept] email error:', err.message)))
 
   return NextResponse.json({ success: true, meeting_url: meetingUrl })
 }

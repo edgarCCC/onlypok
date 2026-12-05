@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { after, NextRequest, NextResponse } from 'next/server'
 import type { PostgrestError, SupabaseClient, User } from '@supabase/supabase-js'
 import { createAdminSupabaseClient, createServerSupabaseClient } from '@/lib/supabase/server'
 import { RATE_LIMITS, rateLimitShared, tooManyRequests } from '@/lib/rate-limit'
@@ -164,8 +164,8 @@ export async function POST(req: NextRequest) {
   }
 
   // Une seule fois : seul l'appel dont l'UPDATE conditionnel a changé la ligne arrive ici.
-  sendCoachWelcomeEmail({ coachId: user.id })
-    .catch((err: unknown) => console.error('[coach/apply] email error:', err instanceof Error ? err.message : err))
+  after(() => sendCoachWelcomeEmail({ coachId: user.id })
+    .catch((err: unknown) => console.error('[coach/apply] email error:', err instanceof Error ? err.message : err)))
 
   return NextResponse.json({ ok: true, role: 'coach', alreadyCoach: false, termsRecorded })
 }
